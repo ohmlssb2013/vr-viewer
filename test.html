@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRビューア 土台の確認（第2版）</title>
+<title>VRビューア 土台の確認（第3版）</title>
 <style>
   body { font-family: sans-serif; background: #111; color: #eee; margin: 18px; font-size: 18px; line-height: 1.6; }
   h1 { font-size: 24px; margin: 0 0 8px; }
@@ -27,19 +27,20 @@
 </script>
 </head>
 <body>
-<h1>VRビューア 土台の確認（第2版）</h1>
+<h1>VRビューア 土台の確認（第3版）</h1>
 <p class="note">この下の1〜4は、ヘッドセットをかぶって、ヘッドセットのブラウザでこのページを開いたときの手順です。PCでは、このページが表示されるところまでを確かめます。</p>
 <ol>
   <li>コントローラーを机に置いて手を離し、下の「開始A」を手でつまんで押します。</li>
   <li>許可を求める表示が出たら、許可します。</li>
   <li>「開始A」でエラーが出た場合は、「開始B」を押します。</li>
-  <li>終わるときは、両手を同時に3秒つまんだままにします。効かないときは、右コントローラーのMetaボタンを押して終了します。</li>
+  <li>終わるときは、両手を近づけて（15cm以内）、両手とも3秒つまんだままにします。効かないときは、右コントローラーのMetaボタンを押して終了します。</li>
 </ol>
 <button id="btnA">開始A（奥行き計測も試す）</button>
 <button id="btnB">開始B（奥行き計測なし）</button>
+<p class="note">VR表示が終わると、この画面に戻ります。下の「結果」の欄の文字は動きません。VR表示の中の文字の板は、一番上の行の「経過 ○秒」が進み続けます。</p>
 <h2>開始前の確認</h2>
 <pre id="pre">確認中…</pre>
-<h2>結果（終了後にここへ表示されます）</h2>
+<h2>結果（VR表示が終わった後に、ここへ表示されます）</h2>
 <pre id="result">まだ結果はありません。</pre>
 <h2>前回の記録（途中で止まった場合に、最後の表示が残ります）</h2>
 <pre id="prev">記録はありません。</pre>
@@ -50,18 +51,27 @@
 import * as THREE from 'three';
 window.__loaded = true;
 
-const VERSION = '第2版';
+const VERSION = '第3版';
 
 // ---------- 設定（初期値） ----------
 const CFG = {
+  // 旧方式（第1版・第2版と同じ）
   tapOn: 0.015,     // 指先の間隔がこれ以下で「接触」（m）
   tapOff: 0.025,    // これ以上で「分離」（m）
   hold: 0.30,       // これより長く接触していたら「保ったまま」（秒）
   gap: 0.35,        // 分離から次の接触までがこれ以内なら連続とみなす（秒）
+  // 新方式（間隔の変化で判定する）
+  relOn: 0.015,     // 接触とみなす間隔の上限（m）
+  relDrop: 0.004,   // 直前の最大からこれだけ縮んだら「接触」（m）
+  relRise: 0.005,   // 接触中の最小からこれだけ開いたら「分離」（m）
+  hold2: 0.40,      // 「保ったまま」とみなす時間（秒）
+  gap2: 0.45,       // 連続とみなす間（秒）
+  // 領域と向き
   panelLeft: 35,    // 板の領域：左へこの角度以上（度）
   bandLeft: 25,     // 何も起きない帯：左へこの角度以上（度）
   downMin: 5,       // 板と帯：下へこの角度以上（度）
-  palmCos: 0.5      // 手のひらが顔を向いているとみなす境目（60度以内）
+  palmCos: 0.5,     // 手のひらが顔を向いているとみなす境目（60度以内）
+  exitNear: 0.15    // 終了の動作：両手のつまんだ点がこの距離以内（m）
 };
 
 // ---------- 画面への表示 ----------
@@ -108,25 +118,47 @@ function showPrevRecord() {
 function makeTapCounter() {
   return { contact: false, tContact: 0, tRelease: -1e9, count: 0, held: false };
 }
-// 指先の間隔 dist（m）と時刻 t（秒）を受け取り、動作が確定したら {count, hold} を返す
-function updateTap(s, dist, t, cfg) {
+// 「接触しているか」の時系列から、回数を数える。動作が確定したら {count, hold} を返す
+function stepCount(s, contact, t, hold, gap) {
   let ev = null;
-  if (!s.contact && dist <= cfg.tapOn) {
+  if (!s.contact && contact) {
     s.contact = true; s.tContact = t; s.held = false;
-    s.count = (s.count > 0 && (t - s.tRelease) <= cfg.gap) ? s.count + 1 : 1;
-  } else if (s.contact && dist >= cfg.tapOff) {
+    s.count = (s.count > 0 && (t - s.tRelease) <= gap) ? s.count + 1 : 1;
+  } else if (s.contact && !contact) {
     s.contact = false; s.tRelease = t;
     if (s.held) s.count = 0;
   }
-  if (s.contact && !s.held && (t - s.tContact) > cfg.hold) {
+  if (s.contact && !s.held && (t - s.tContact) > hold) {
     s.held = true;
     ev = { count: s.count, hold: true };
   }
-  if (!s.contact && s.count > 0 && (t - s.tRelease) > cfg.gap) {
+  if (!s.contact && s.count > 0 && (t - s.tRelease) > gap) {
     ev = { count: s.count, hold: false };
     s.count = 0;
   }
   return ev;
+}
+// 旧方式：間隔が決まった値より小さいか大きいかで、接触と分離を判定する
+function updateTap(s, dist, t, cfg) {
+  let contact = s.contact;
+  if (!s.contact && dist <= cfg.tapOn) contact = true;
+  else if (s.contact && dist >= cfg.tapOff) contact = false;
+  return stepCount(s, contact, t, cfg.hold, cfg.gap);
+}
+// 新方式：間隔の変化で判定する。小さく速い開閉でも、接触と分離を分けられる
+function makeRel() {
+  return { closed: false, runMin: Infinity, runMax: -Infinity };
+}
+function updateRel(r, d, cfg) {
+  if (!Number.isFinite(d)) { r.closed = false; r.runMin = Infinity; r.runMax = -Infinity; return false; }
+  if (!r.closed) {
+    if (d > r.runMax) r.runMax = d;
+    if (d <= cfg.relOn && (r.runMax - d) >= cfg.relDrop) { r.closed = true; r.runMin = d; }
+  } else {
+    if (d < r.runMin) r.runMin = d;
+    if (d >= r.runMin + cfg.relRise) { r.closed = false; r.runMax = d; }
+  }
+  return r.closed;
 }
 function zoneOf(leftDeg, downDeg, cfg) {
   if (downDeg >= cfg.downMin) {
@@ -194,10 +226,13 @@ function drawPanel(lines, hasError) {
 
 function makeHand(side, color) {
   const h = {
-    side, tracked: false, joints: 0, dist: NaN, minDist: Infinity,
-    tap: makeTapCounter(), prevContact: false, zoneAtContact: '-',
+    side, tracked: false, joints: 0, dist: NaN, mid: null,
+    tap: makeTapCounter(), tallyOld: [0, 0, 0, 0],            // 旧方式
+    rel: makeRel(), tap2: makeTapCounter(), tally: [0, 0, 0, 0], // 新方式
+    prevContact: false, zoneAtContact: '-', last: 'まだなし',
+    segs: [], segCur: null,
     palmToFace: false, left: 0, down: 0, zone: '-',
-    last: 'まだなし', tally: [0, 0, 0, 0], spheres: [], hist: []
+    spheres: []
   };
   const geo = new THREE.SphereGeometry(1, 12, 8);
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false });
@@ -219,7 +254,7 @@ const state = {
   depth: '未確認', depthDone: false, fps: 0, frames: 0, tFps: 0, tText: 0, tDepth: 0, tSave: 0,
   bothSince: -1, panelPlaced: false, t0: -1, elapsed: 0,
   visibility: '-', visChanges: 0, srcChanges: 0,
-  errStage: '', errMsg: '', errCount: 0
+  errStage: '', errMsg: '', errCount: 0, endReason: ''
 };
 const panelTarget = new THREE.Vector3();
 
@@ -256,13 +291,13 @@ function readHand(h, src, frame, refSpace) {
 
   const a = pos['thumb-tip'], b = pos['index-finger-tip'];
   let dist = Infinity;
+  h.mid = null;
   if (a && b) {
     dist = a.distanceTo(b);
     h.dist = dist;
-    if (dist < h.minDist) h.minDist = dist;
+    h.mid = a.clone().add(b).multiplyScalar(0.5);
     if (haveHead) {
-      const mid = a.clone().add(b).multiplyScalar(0.5);
-      const d = dirFromHead(mid, headPos, headQuat);
+      const d = dirFromHead(h.mid, headPos, headQuat);
       h.left = d.left; h.down = d.down;
       h.zone = zoneOf(d.left, d.down, CFG);
     }
@@ -280,27 +315,45 @@ function readHand(h, src, frame, refSpace) {
   return dist;
 }
 
-// 直近2秒の指先の間隔を覚えておく（つまみの値が手の動きに合っているかを見るため）
-function pushHist(h, dist, t) {
-  if (Number.isFinite(dist)) h.hist.push({ t, d: dist });
-  while (h.hist.length && h.hist[0].t < t - 2) h.hist.shift();
-}
-function histRange(h) {
-  if (!h.hist.length) return '--';
-  let lo = Infinity, hi = -Infinity;
-  for (const e of h.hist) { if (e.d < lo) lo = e.d; if (e.d > hi) hi = e.d; }
-  return (lo * 100).toFixed(1) + '〜' + (hi * 100).toFixed(1) + 'cm';
-}
-
 function clearHand(h) {
-  h.tracked = false; h.joints = 0; h.dist = NaN;
+  h.tracked = false; h.joints = 0; h.dist = NaN; h.mid = null;
   for (const s of h.spheres) s.visible = false;
 }
 
+// 新方式の「接触」と「間」の長さと、そのときの間隔の最小・最大を覚えておく
+function trackSeg(h, closed, dist, t) {
+  const cur = h.segCur;
+  if (!cur || cur.closed !== closed) {
+    if (cur) {
+      cur.dur = t - cur.t0;
+      h.segs.push(cur);
+      if (h.segs.length > 6) h.segs.shift();
+    }
+    h.segCur = { closed, t0: t, dur: 0, ext: Number.isFinite(dist) ? dist : (closed ? Infinity : -Infinity) };
+  } else if (Number.isFinite(dist)) {
+    if (closed) { if (dist < cur.ext) cur.ext = dist; }
+    else { if (dist > cur.ext) cur.ext = dist; }
+  }
+}
+function segText(h) {
+  const segs = h.segs.slice(-5);
+  if (!segs.length) return 'まだなし';
+  return segs.map((s) =>
+    (s.closed ? '接' : '間') + (s.dur > 2 ? '長' : s.dur.toFixed(2)) +
+    '(' + (Number.isFinite(s.ext) ? (s.ext * 100).toFixed(1) : '--') + ')'
+  ).join('→');
+}
+
 function stepTap(h, dist, t) {
-  const ev = updateTap(h.tap, dist, t, CFG);
-  if (h.tap.contact && !h.prevContact) h.zoneAtContact = h.zone;
-  h.prevContact = h.tap.contact;
+  // 旧方式
+  const evOld = updateTap(h.tap, dist, t, CFG);
+  if (evOld) h.tallyOld[Math.min(evOld.count, 3)]++;
+  // 新方式
+  const closed = updateRel(h.rel, dist, CFG);
+  trackSeg(h, closed, dist, t);
+  const ev = stepCount(h.tap2, closed, t, CFG.hold2, CFG.gap2);
+  if (h.tap2.contact && !h.prevContact) h.zoneAtContact = h.zone;
+  h.prevContact = h.tap2.contact;
   if (ev) {
     h.tally[Math.min(ev.count, 3)]++;
     h.last = ev.count + '回' + (ev.hold ? '（保ったまま）' : '') + '・領域:' + h.zoneAtContact;
@@ -344,34 +397,39 @@ function errorLines() {
 
 function buildLines() {
   const L = HANDS.left, R = HANDS.right;
+  const yn = (b) => (b ? 'あり' : 'なし');
   const handLine = (h, name) =>
-    name + ' 間隔 ' + fmtCm(h.dist) + '／接触:' + (h.tap.contact ? 'あり' : 'なし') +
+    name + ' 間隔 ' + fmtCm(h.dist) + '／接触 新:' + yn(h.tap2.contact) + ' 旧:' + yn(h.tap.contact) +
     '／手のひら顔向き:' + (h.palmToFace ? 'はい' : 'いいえ');
   const dirLine = (h, name) =>
     name + 'の方向 左 ' + fmtDeg(h.left) + '／下 ' + fmtDeg(h.down) + '／領域:' + h.zone;
-  const tallyLine = (h, name) =>
-    name + 'の回数 1回:' + h.tally[1] + '／2回:' + h.tally[2] + '／3回以上:' + h.tally[3];
+  const tallyLine = (arr, name) =>
+    name + ' 1回:' + arr[1] + '／2回:' + arr[2] + '／3回以上:' + arr[3];
   let occl = '';
   try { occl = renderer.xr.hasDepthSensing() ? '／隠す処理:動作中' : ''; } catch (e) { occl = ''; }
   return [
-    '土台の確認 ' + VERSION + '／経過 ' + Math.floor(state.elapsed) + '秒（終了：両手を3秒つまんだまま）',
-    'A 表示: ' + state.mode + '／合成: ' + state.blend,
-    'B 機能: ' + state.features,
-    'C 入力: 手 ' + state.nHands + '／コントローラー ' + state.nCtrl + '（入れ替わり ' + state.srcChanges + '回）',
-    'D 関節: 左 ' + L.joints + '／右 ' + R.joints,
-    'E ' + handLine(L, '左手'),
-    'F ' + handLine(R, '右手'),
-    'G ' + dirLine(L, '左手'),
-    'H ' + dirLine(R, '右手'),
-    'I 左手の直前の動作: ' + L.last,
-    'J 右手の直前の動作: ' + R.last,
-    'K ' + tallyLine(L, '左手'),
-    'L ' + tallyLine(R, '右手'),
-    'M 奥行き計測: ' + state.depth + occl,
-    'N 描画: ' + state.fps + '回/秒',
-    'O 直近2秒の間隔 左 ' + histRange(L) + '／右 ' + histRange(R),
-    'P 状態: ' + state.visibility + '（変化 ' + state.visChanges + '回）'
+    '土台の確認 ' + VERSION + '／経過 ' + Math.floor(state.elapsed) + '秒（終了：両手を近づけて3秒つまむ）',
+    'A 表示: ' + state.mode + '／合成: ' + state.blend + '／状態: ' + state.visibility + '（変化 ' + state.visChanges + '回）',
+    'B 入力: 手 ' + state.nHands + '／コントローラー ' + state.nCtrl + '（入れ替わり ' + state.srcChanges + '回）／関節: 左 ' + L.joints + ' 右 ' + R.joints,
+    'C ' + handLine(L, '左手'),
+    'D ' + handLine(R, '右手'),
+    'E ' + dirLine(L, '左手'),
+    'F ' + dirLine(R, '右手'),
+    'G 左手の直前の動作（新方式）: ' + L.last,
+    'H 右手の直前の動作（新方式）: ' + R.last,
+    'I ' + tallyLine(L.tally, '左手の回数（新方式）'),
+    'J ' + tallyLine(R.tally, '右手の回数（新方式）'),
+    'K ' + tallyLine(L.tallyOld, '左手の回数（旧方式）'),
+    'L ' + tallyLine(R.tallyOld, '右手の回数（旧方式）'),
+    'M 左手の直前の動き: ' + segText(L),
+    'N 右手の直前の動き: ' + segText(R),
+    'O 奥行き計測: ' + state.depth + occl,
+    'P 描画: ' + state.fps + '回/秒'
   ].concat(errorLines());
+}
+// ページの「結果」と「前回の記録」に出す行（板の行に、機能の一覧と終了の理由を加えたもの）
+function recordLines(reason) {
+  return buildLines().concat(['機能: ' + state.features, '終了の理由: ' + reason]);
 }
 
 function placePanel(dt) {
@@ -399,9 +457,12 @@ function placePanel(dt) {
   panel.lookAt(headPos);
 }
 
-function saveRecord() {
+function saveRecord(reason) {
   try {
-    localStorage.setItem('vrtest_last', JSON.stringify({ when: new Date().toLocaleString('ja-JP'), lines: buildLines() }));
+    localStorage.setItem('vrtest_last', JSON.stringify({
+      when: new Date().toLocaleString('ja-JP'),
+      lines: recordLines(reason || '（VR表示の途中の記録）')
+    }));
   } catch (e) { /* 保存できない場合は何もしない */ }
 }
 
@@ -440,19 +501,19 @@ function processFrame(t, frame, session, refSpace) {
     let dist = Infinity;
     stage(side === 'left' ? '左手の読み取り' : '右手の読み取り', () => { dist = readHand(h, src, frame, refSpace); });
     stage('つまみの判定', () => stepTap(h, dist, t));
-    stage('間隔の記録', () => pushHist(h, dist, t));
   }
   for (const side of ['left', 'right']) {
     if (seen[side]) continue;
     stage('手の消去', () => clearHand(HANDS[side]));
     stage('つまみの判定', () => stepTap(HANDS[side], Infinity, t));
-    stage('間隔の記録', () => pushHist(HANDS[side], Infinity, t));
   }
   state.nHands = nHands; state.nCtrl = nCtrl;
 
-  // 両手を3秒つまんだままで終了
+  // 終了の動作：両手のつまんだ点を15cm以内に近づけ、両手とも3秒つまんだまま
   stage('終了の判定', () => {
-    if (HANDS.left.tap.contact && HANDS.right.tap.contact) {
+    const L = HANDS.left, R = HANDS.right;
+    const near = !!(L.mid && R.mid) && L.mid.distanceTo(R.mid) < CFG.exitNear;
+    if (L.tap.contact && R.tap.contact && near) {
       if (state.bothSince < 0) state.bothSince = t;
       else if (t - state.bothSince > 3) { state.bothSince = -1; endRequested = true; }
     } else {
@@ -472,10 +533,10 @@ function processFrame(t, frame, session, refSpace) {
     state.tText = t;
     stage('板の描画', () => drawPanel(buildLines(), state.errCount > 0));
   }
-  if (t - state.tSave >= 2) { state.tSave = t; saveRecord(); }
+  if (t - state.tSave >= 2) { state.tSave = t; saveRecord(''); }
 
   if (endRequested) {
-    saveRecord();
+    state.endReason = '両手を近づけて3秒つまむ動作';
     stage('終了', () => { session.end(); });
     return false;
   }
@@ -518,15 +579,16 @@ async function start(withDepth) {
     state.features = session.enabledFeatures ? Array.from(session.enabledFeatures).join(', ') : '（一覧を取得できない）';
     state.panelPlaced = false; haveHead = false; lastT = 0; state.bothSince = -1;
     state.t0 = -1; state.elapsed = 0; state.depthDone = false; state.depth = '未確認';
-    state.visChanges = 0; state.srcChanges = 0;
+    state.visChanges = 0; state.srcChanges = 0; state.endReason = '';
     session.addEventListener('visibilitychange', () => { state.visChanges++; });
     session.addEventListener('inputsourceschange', () => { state.srcChanges++; });
     session.addEventListener('end', () => {
+      const reason = state.endReason || 'このページの終了の動作ではない（Metaボタンなどの操作か、本体による終了）';
       renderer.setAnimationLoop(null);
       panel.visible = false;
       cube.visible = false;
-      $('result').textContent = buildLines().join('\n');
-      saveRecord();
+      $('result').textContent = recordLines(reason).join('\n');
+      saveRecord(reason);
       showPrevRecord();
     });
     renderer.xr.setReferenceSpaceType('local-floor');
@@ -544,7 +606,7 @@ preCheck();
 showPrevRecord();
 
 // 実機なしの検査用
-window.__test = { CFG, makeTapCounter, updateTap, zoneOf, dirFromHead, palmNormal, processFrame, buildLines, HANDS, state, THREE };
+window.__test = { CFG, makeTapCounter, stepCount, updateTap, makeRel, updateRel, zoneOf, dirFromHead, palmNormal, processFrame, buildLines, recordLines, HANDS, state, THREE };
 </script>
 </body>
 </html>
