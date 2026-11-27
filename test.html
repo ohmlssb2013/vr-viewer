@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRビューア 土台の確認（第1段階）</title>
+<title>VRビューア 土台の確認（第2版）</title>
 <style>
   body { font-family: sans-serif; background: #111; color: #eee; margin: 18px; font-size: 18px; line-height: 1.6; }
   h1 { font-size: 24px; margin: 0 0 8px; }
@@ -11,6 +11,7 @@
   button { font-size: 20px; padding: 14px 18px; margin: 8px 10px 8px 0; }
   pre { background: #000; padding: 12px; white-space: pre-wrap; word-break: break-all; font-size: 16px; margin: 4px 0; }
   ol { margin: 4px 0; }
+  .note { color: #bbb; font-size: 16px; }
 </style>
 <script>
   // three.js が読み込めなかった場合に、そのことを画面に出す
@@ -26,12 +27,13 @@
 </script>
 </head>
 <body>
-<h1>VRビューア 土台の確認（第1段階）</h1>
+<h1>VRビューア 土台の確認（第2版）</h1>
+<p class="note">この下の1〜4は、ヘッドセットをかぶって、ヘッドセットのブラウザでこのページを開いたときの手順です。PCでは、このページが表示されるところまでを確かめます。</p>
 <ol>
-  <li>コントローラーを置き、下の「開始A」を手でつまんで押します。</li>
+  <li>コントローラーを机に置いて手を離し、下の「開始A」を手でつまんで押します。</li>
   <li>許可を求める表示が出たら、許可します。</li>
   <li>「開始A」でエラーが出た場合は、「開始B」を押します。</li>
-  <li>終わるときは、両手を同時に3秒つまんだままにします。</li>
+  <li>終わるときは、両手を同時に3秒つまんだままにします。効かないときは、右コントローラーのMetaボタンを押して終了します。</li>
 </ol>
 <button id="btnA">開始A（奥行き計測も試す）</button>
 <button id="btnB">開始B（奥行き計測なし）</button>
@@ -39,12 +41,16 @@
 <pre id="pre">確認中…</pre>
 <h2>結果（終了後にここへ表示されます）</h2>
 <pre id="result">まだ結果はありません。</pre>
+<h2>前回の記録（途中で止まった場合に、最後の表示が残ります）</h2>
+<pre id="prev">記録はありません。</pre>
 <h2>エラー</h2>
 <pre id="err">なし</pre>
 
 <script type="module">
 import * as THREE from 'three';
 window.__loaded = true;
+
+const VERSION = '第2版';
 
 // ---------- 設定（初期値） ----------
 const CFG = {
@@ -74,19 +80,28 @@ window.addEventListener('unhandledrejection', (e) => {
 
 async function preCheck() {
   const lines = [];
+  lines.push('版: ' + VERSION);
   lines.push('ブラウザ: ' + navigator.userAgent);
   lines.push('暗号化された接続: ' + (window.isSecureContext ? 'はい' : 'いいえ（VR表示は使えません）'));
   if (!navigator.xr) {
-    lines.push('VR表示の機能（WebXR）: このブラウザにはありません');
+    lines.push('VR表示の機能（WebXR）: このブラウザにはありません（PCのブラウザでは、これが普通です）');
   } else {
     for (const mode of ['immersive-ar', 'immersive-vr']) {
       let ok = false;
       try { ok = await navigator.xr.isSessionSupported(mode); } catch (e) { ok = false; }
       const label = mode === 'immersive-ar' ? '透過表示（immersive-ar）' : '仮想空間表示（immersive-vr）';
-      lines.push(label + ': ' + (ok ? '対応' : '非対応'));
+      lines.push(label + ': ' + (ok ? '対応' : '非対応（PCのブラウザでは、これが普通です）'));
     }
   }
   $('pre').textContent = lines.join('\n');
+}
+function showPrevRecord() {
+  try {
+    const raw = localStorage.getItem('vrtest_last');
+    if (!raw) return;
+    const rec = JSON.parse(raw);
+    $('prev').textContent = '記録した時刻: ' + rec.when + '\n' + rec.lines.join('\n');
+  } catch (e) { /* 記録が読めない場合は何もしない */ }
 }
 
 // ---------- 計算（実機なしで検査できる部分） ----------
@@ -160,17 +175,19 @@ const cube = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.M
 cube.visible = false;
 scene.add(cube);
 
-function drawPanel(lines) {
+const ERR_LINES = 2; // 板の最後の2行をエラーの表示に使う
+function drawPanel(lines, hasError) {
   ctx.clearRect(0, 0, cvs.width, cvs.height);
   ctx.fillStyle = 'rgba(0,0,0,0.88)';
   ctx.fillRect(0, 0, cvs.width, cvs.height);
-  ctx.font = '28px sans-serif';
+  ctx.font = '27px sans-serif';
   ctx.textBaseline = 'top';
-  let y = 14;
-  for (const line of lines) {
-    ctx.fillStyle = line.startsWith('エラー') && !line.endsWith('なし') ? '#ff8080' : '#ffffff';
-    ctx.fillText(line, 18, y, cvs.width - 36);
-    y += 41;
+  let y = 12;
+  for (let i = 0; i < lines.length; i++) {
+    const red = hasError && i >= lines.length - ERR_LINES;
+    ctx.fillStyle = red ? '#ff8080' : '#ffffff';
+    ctx.fillText(lines[i], 18, y, cvs.width - 36);
+    y += 39;
   }
   tex.needsUpdate = true;
 }
@@ -180,7 +197,7 @@ function makeHand(side, color) {
     side, tracked: false, joints: 0, dist: NaN, minDist: Infinity,
     tap: makeTapCounter(), prevContact: false, zoneAtContact: '-',
     palmToFace: false, left: 0, down: 0, zone: '-',
-    last: 'まだなし', tally: [0, 0, 0, 0], spheres: []
+    last: 'まだなし', tally: [0, 0, 0, 0], spheres: [], hist: []
   };
   const geo = new THREE.SphereGeometry(1, 12, 8);
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false });
@@ -199,12 +216,26 @@ const headQuat = new THREE.Quaternion();
 let haveHead = false;
 const state = {
   mode: '-', blend: '-', features: '-', nHands: 0, nCtrl: 0,
-  depth: '未確認', fps: 0, frames: 0, tFps: 0, tText: 0, tDepth: 0,
-  bothSince: -1, panelPlaced: false
+  depth: '未確認', depthDone: false, fps: 0, frames: 0, tFps: 0, tText: 0, tDepth: 0, tSave: 0,
+  bothSince: -1, panelPlaced: false, t0: -1, elapsed: 0,
+  visibility: '-', visChanges: 0, srcChanges: 0,
+  errStage: '', errMsg: '', errCount: 0
 };
 const panelTarget = new THREE.Vector3();
 
-function updateHand(h, src, frame, refSpace, t) {
+// 1つの段階が失敗しても、ほかの段階と板の表示を止めないための仕組み
+function noteError(stageName, e) {
+  const msg = (e && e.name) ? (e.name + ': ' + e.message) : String(e);
+  state.errStage = stageName; state.errMsg = msg; state.errCount++;
+  logError('[' + stageName + '] ' + msg);
+}
+function stage(name, fn) {
+  try { return fn(); }
+  catch (e) { noteError(name, e); return undefined; }
+}
+
+// 手の関節を読み取り、指先の間隔（m）を返す
+function readHand(h, src, frame, refSpace) {
   const pos = {};
   let n = 0, i = 0;
   for (const s of h.spheres) s.visible = false;
@@ -246,14 +277,24 @@ function updateHand(h, src, frame, refSpace, t) {
     const toHead = headPos.clone().sub(center).normalize();
     h.palmToFace = nrm.dot(toHead) > CFG.palmCos;
   }
-
-  stepTap(h, dist, t);
+  return dist;
 }
 
-function clearHand(h, t) {
+// 直近2秒の指先の間隔を覚えておく（つまみの値が手の動きに合っているかを見るため）
+function pushHist(h, dist, t) {
+  if (Number.isFinite(dist)) h.hist.push({ t, d: dist });
+  while (h.hist.length && h.hist[0].t < t - 2) h.hist.shift();
+}
+function histRange(h) {
+  if (!h.hist.length) return '--';
+  let lo = Infinity, hi = -Infinity;
+  for (const e of h.hist) { if (e.d < lo) lo = e.d; if (e.d > hi) hi = e.d; }
+  return (lo * 100).toFixed(1) + '〜' + (hi * 100).toFixed(1) + 'cm';
+}
+
+function clearHand(h) {
   h.tracked = false; h.joints = 0; h.dist = NaN;
   for (const s of h.spheres) s.visible = false;
-  stepTap(h, Infinity, t);
 }
 
 function stepTap(h, dist, t) {
@@ -266,11 +307,13 @@ function stepTap(h, dist, t) {
   }
 }
 
+// 奥行き計測の確認。「使える」と分かった後は、同じ確認を繰り返さない
 function checkDepth(frame, session, refSpace) {
+  if (state.depthDone) return state.depth;
   let usage = null, fmt = null;
   try { usage = session.depthUsage; fmt = session.depthDataFormat; }
-  catch (e) { return '使えない（この表示では有効になっていない）'; }
-  if (!usage) return '使えない（この表示では有効になっていない）';
+  catch (e) { state.depthDone = true; return '使えない（この表示では有効になっていない）'; }
+  if (!usage) { state.depthDone = true; return '使えない（この表示では有効になっていない）'; }
   try {
     const pose = frame.getViewerPose(refSpace);
     if (!pose || !pose.views.length) return '有効（' + usage + '）。まだ確認できていない';
@@ -282,7 +325,7 @@ function checkDepth(frame, session, refSpace) {
     } else if (frame.getDepthInformation) {
       d = frame.getDepthInformation(view);
     }
-    if (d) return '使える（' + usage + '・' + fmt + '・' + d.width + '×' + d.height + '）';
+    if (d) { state.depthDone = true; return '使える（' + usage + '・' + fmt + '・' + d.width + '×' + d.height + '）'; }
     return '有効だが、距離の画像がまだ来ない（' + usage + '）';
   } catch (e) {
     return '取得でエラー（' + e.name + ': ' + e.message + '）';
@@ -291,6 +334,13 @@ function checkDepth(frame, session, refSpace) {
 
 function fmtCm(d) { return Number.isFinite(d) ? (d * 100).toFixed(1) + 'cm' : '--'; }
 function fmtDeg(x) { return (x >= 0 ? '' : '-') + Math.abs(x).toFixed(0) + '°'; }
+
+function errorLines() {
+  if (!state.errCount) return ['エラー: なし', ''];
+  const text = 'エラー（' + state.errCount + '回）[' + state.errStage + '] ' + state.errMsg;
+  const cut = 44;
+  return [text.slice(0, cut), text.slice(cut, cut * 2)];
+}
 
 function buildLines() {
   const L = HANDS.left, R = HANDS.right;
@@ -301,11 +351,13 @@ function buildLines() {
     name + 'の方向 左 ' + fmtDeg(h.left) + '／下 ' + fmtDeg(h.down) + '／領域:' + h.zone;
   const tallyLine = (h, name) =>
     name + 'の回数 1回:' + h.tally[1] + '／2回:' + h.tally[2] + '／3回以上:' + h.tally[3];
+  let occl = '';
+  try { occl = renderer.xr.hasDepthSensing() ? '／隠す処理:動作中' : ''; } catch (e) { occl = ''; }
   return [
-    '土台の確認（終わるとき：両手を同時に3秒つまんだまま）',
+    '土台の確認 ' + VERSION + '／経過 ' + Math.floor(state.elapsed) + '秒（終了：両手を3秒つまんだまま）',
     'A 表示: ' + state.mode + '／合成: ' + state.blend,
     'B 機能: ' + state.features,
-    'C 入力: 手 ' + state.nHands + '／コントローラー ' + state.nCtrl,
+    'C 入力: 手 ' + state.nHands + '／コントローラー ' + state.nCtrl + '（入れ替わり ' + state.srcChanges + '回）',
     'D 関節: 左 ' + L.joints + '／右 ' + R.joints,
     'E ' + handLine(L, '左手'),
     'F ' + handLine(R, '右手'),
@@ -315,11 +367,11 @@ function buildLines() {
     'J 右手の直前の動作: ' + R.last,
     'K ' + tallyLine(L, '左手'),
     'L ' + tallyLine(R, '右手'),
-    'M 奥行き計測: ' + state.depth,
+    'M 奥行き計測: ' + state.depth + occl,
     'N 描画: ' + state.fps + '回/秒',
-    'O 指先の最小間隔 左 ' + fmtCm(L.minDist) + '／右 ' + fmtCm(R.minDist),
-    'エラー: ' + (errors.length ? errors[errors.length - 1] : 'なし')
-  ];
+    'O 直近2秒の間隔 左 ' + histRange(L) + '／右 ' + histRange(R),
+    'P 状態: ' + state.visibility + '（変化 ' + state.visChanges + '回）'
+  ].concat(errorLines());
 }
 
 function placePanel(dt) {
@@ -347,50 +399,86 @@ function placePanel(dt) {
   panel.lookAt(headPos);
 }
 
+function saveRecord() {
+  try {
+    localStorage.setItem('vrtest_last', JSON.stringify({ when: new Date().toLocaleString('ja-JP'), lines: buildLines() }));
+  } catch (e) { /* 保存できない場合は何もしない */ }
+}
+
 let lastT = 0;
+// 1コマ分の処理。段階ごとに失敗を受け止めるので、どこかが失敗しても板の表示は続く
 function processFrame(t, frame, session, refSpace) {
   const dt = lastT ? Math.min(0.1, t - lastT) : 0;
   lastT = t;
+  if (state.t0 < 0) state.t0 = t;
+  state.elapsed = t - state.t0;
+  let endRequested = false;
 
-  const vp = frame.getViewerPose(refSpace);
-  if (vp) {
-    const p = vp.transform.position, q = vp.transform.orientation;
-    headPos.set(p.x, p.y, p.z);
-    headQuat.set(q.x, q.y, q.z, q.w);
-    haveHead = true;
-  }
+  stage('頭の位置', () => {
+    const vp = frame.getViewerPose(refSpace);
+    if (vp) {
+      const p = vp.transform.position, q = vp.transform.orientation;
+      headPos.set(p.x, p.y, p.z);
+      headQuat.set(q.x, q.y, q.z, q.w);
+      haveHead = true;
+    }
+  });
+  stage('状態の読み取り', () => { state.visibility = session.visibilityState || '不明'; });
 
+  let sources = [];
+  stage('入力の一覧', () => { sources = Array.from(session.inputSources); });
   let nHands = 0, nCtrl = 0;
   const seen = { left: false, right: false };
-  for (const src of session.inputSources) {
-    if (src.hand) {
-      nHands++;
-      if (src.handedness === 'left' || src.handedness === 'right') {
-        seen[src.handedness] = true;
-        updateHand(HANDS[src.handedness], src, frame, refSpace, t);
-      }
-    } else {
-      nCtrl++;
-    }
+  for (const src of sources) {
+    let isHand = false, side = '';
+    stage('入力の種類', () => { isHand = !!src.hand; side = src.handedness; });
+    if (!isHand) { nCtrl++; continue; }
+    nHands++;
+    if (side !== 'left' && side !== 'right') continue;
+    seen[side] = true;
+    const h = HANDS[side];
+    let dist = Infinity;
+    stage(side === 'left' ? '左手の読み取り' : '右手の読み取り', () => { dist = readHand(h, src, frame, refSpace); });
+    stage('つまみの判定', () => stepTap(h, dist, t));
+    stage('間隔の記録', () => pushHist(h, dist, t));
   }
-  if (!seen.left) clearHand(HANDS.left, t);
-  if (!seen.right) clearHand(HANDS.right, t);
+  for (const side of ['left', 'right']) {
+    if (seen[side]) continue;
+    stage('手の消去', () => clearHand(HANDS[side]));
+    stage('つまみの判定', () => stepTap(HANDS[side], Infinity, t));
+    stage('間隔の記録', () => pushHist(HANDS[side], Infinity, t));
+  }
   state.nHands = nHands; state.nCtrl = nCtrl;
 
   // 両手を3秒つまんだままで終了
-  if (HANDS.left.tap.contact && HANDS.right.tap.contact) {
-    if (state.bothSince < 0) state.bothSince = t;
-    else if (t - state.bothSince > 3) { state.bothSince = -1; session.end(); return false; }
-  } else {
-    state.bothSince = -1;
-  }
+  stage('終了の判定', () => {
+    if (HANDS.left.tap.contact && HANDS.right.tap.contact) {
+      if (state.bothSince < 0) state.bothSince = t;
+      else if (t - state.bothSince > 3) { state.bothSince = -1; endRequested = true; }
+    } else {
+      state.bothSince = -1;
+    }
+  });
 
   state.frames++;
   if (t - state.tFps >= 1) { state.fps = state.frames; state.frames = 0; state.tFps = t; }
-  if (t - state.tDepth >= 1) { state.depth = checkDepth(frame, session, refSpace); state.tDepth = t; }
+  if (t - state.tDepth >= 1) {
+    state.tDepth = t;
+    stage('奥行き計測の確認', () => { state.depth = checkDepth(frame, session, refSpace); });
+  }
 
-  placePanel(dt);
-  if (t - state.tText >= 0.2) { drawPanel(buildLines()); state.tText = t; }
+  stage('板の配置', () => placePanel(dt));
+  if (t - state.tText >= 0.2) {
+    state.tText = t;
+    stage('板の描画', () => drawPanel(buildLines(), state.errCount > 0));
+  }
+  if (t - state.tSave >= 2) { state.tSave = t; saveRecord(); }
+
+  if (endRequested) {
+    saveRecord();
+    stage('終了', () => { session.end(); });
+    return false;
+  }
   return true;
 }
 
@@ -399,12 +487,12 @@ function onFrame(timeMs, frame) {
   const session = renderer.xr.getSession();
   const refSpace = renderer.xr.getReferenceSpace();
   if (!session || !refSpace) return;
-  try {
-    if (processFrame(timeMs / 1000, frame, session, refSpace) === false) return;
-  } catch (e) {
-    logError('表示中の失敗: ' + e.name + ': ' + e.message);
-  }
-  renderer.render(scene, camera);
+  let cont = true;
+  try { cont = processFrame(timeMs / 1000, frame, session, refSpace); }
+  catch (e) { noteError('全体', e); }
+  if (cont === false) return;
+  try { renderer.render(scene, camera); }
+  catch (e) { noteError('描画', e); }
 }
 
 async function start(withDepth) {
@@ -429,11 +517,17 @@ async function start(withDepth) {
     state.blend = session.environmentBlendMode || '不明';
     state.features = session.enabledFeatures ? Array.from(session.enabledFeatures).join(', ') : '（一覧を取得できない）';
     state.panelPlaced = false; haveHead = false; lastT = 0; state.bothSince = -1;
+    state.t0 = -1; state.elapsed = 0; state.depthDone = false; state.depth = '未確認';
+    state.visChanges = 0; state.srcChanges = 0;
+    session.addEventListener('visibilitychange', () => { state.visChanges++; });
+    session.addEventListener('inputsourceschange', () => { state.srcChanges++; });
     session.addEventListener('end', () => {
       renderer.setAnimationLoop(null);
       panel.visible = false;
       cube.visible = false;
-      $('result').textContent = buildLines().slice(1).join('\n');
+      $('result').textContent = buildLines().join('\n');
+      saveRecord();
+      showPrevRecord();
     });
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(session);
@@ -447,6 +541,7 @@ async function start(withDepth) {
 $('btnA').addEventListener('click', () => start(true));
 $('btnB').addEventListener('click', () => start(false));
 preCheck();
+showPrevRecord();
 
 // 実機なしの検査用
 window.__test = { CFG, makeTapCounter, updateTap, zoneOf, dirFromHead, palmNormal, processFrame, buildLines, HANDS, state, THREE };
