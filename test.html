@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRビューア 土台の確認（第1段階）</title>
+<style>
+  body { font-family: sans-serif; background: #111; color: #eee; margin: 18px; font-size: 18px; line-height: 1.6; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 18px 0 4px; }
+  button { font-size: 20px; padding: 14px 18px; margin: 8px 10px 8px 0; }
+  pre { background: #000; padding: 12px; white-space: pre-wrap; word-break: break-all; font-size: 16px; margin: 4px 0; }
+  ol { margin: 4px 0; }
+</style>
+<script>
+  // three.js が読み込めなかった場合に、そのことを画面に出す
+  setTimeout(function () {
+    if (!window.__loaded) {
+      document.getElementById('err').textContent =
+        'プログラムの部品（three.js）を読み込めていません。ネットの接続を確かめて、ページを読み込み直してください。';
+    }
+  }, 8000);
+</script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<h1>VRビューア 土台の確認（第1段階）</h1>
+<ol>
+  <li>コントローラーを置き、下の「開始A」を手でつまんで押します。</li>
+  <li>許可を求める表示が出たら、許可します。</li>
+  <li>「開始A」でエラーが出た場合は、「開始B」を押します。</li>
+  <li>終わるときは、両手を同時に3秒つまんだままにします。</li>
+</ol>
+<button id="btnA">開始A（奥行き計測も試す）</button>
+<button id="btnB">開始B（奥行き計測なし）</button>
+<h2>開始前の確認</h2>
+<pre id="pre">確認中…</pre>
+<h2>結果（終了後にここへ表示されます）</h2>
+<pre id="result">まだ結果はありません。</pre>
+<h2>エラー</h2>
+<pre id="err">なし</pre>
+
+<script type="module">
+import * as THREE from 'three';
+window.__loaded = true;
+
+// ---------- 設定（初期値） ----------
+const CFG = {
+  tapOn: 0.015,     // 指先の間隔がこれ以下で「接触」（m）
+  tapOff: 0.025,    // これ以上で「分離」（m）
+  hold: 0.30,       // これより長く接触していたら「保ったまま」（秒）
+  gap: 0.35,        // 分離から次の接触までがこれ以内なら連続とみなす（秒）
+  panelLeft: 35,    // 板の領域：左へこの角度以上（度）
+  bandLeft: 25,     // 何も起きない帯：左へこの角度以上（度）
+  downMin: 5,       // 板と帯：下へこの角度以上（度）
+  palmCos: 0.5      // 手のひらが顔を向いているとみなす境目（60度以内）
+};
+
+// ---------- 画面への表示 ----------
+const $ = (id) => document.getElementById(id);
+const errors = [];
+function logError(msg) {
+  const s = String(msg);
+  if (errors.length < 8 && !errors.includes(s)) errors.push(s);
+  $('err').textContent = errors.join('\n');
+}
+window.addEventListener('error', (e) => logError(e.message + '（' + e.lineno + '行目）'));
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason;
+  logError('処理の失敗: ' + (r && r.name ? r.name + ': ' + r.message : r));
+});
+
+async function preCheck() {
+  const lines = [];
+  lines.push('ブラウザ: ' + navigator.userAgent);
+  lines.push('暗号化された接続: ' + (window.isSecureContext ? 'はい' : 'いいえ（VR表示は使えません）'));
+  if (!navigator.xr) {
+    lines.push('VR表示の機能（WebXR）: このブラウザにはありません');
+  } else {
+    for (const mode of ['immersive-ar', 'immersive-vr']) {
+      let ok = false;
+      try { ok = await navigator.xr.isSessionSupported(mode); } catch (e) { ok = false; }
+      const label = mode === 'immersive-ar' ? '透過表示（immersive-ar）' : '仮想空間表示（immersive-vr）';
+      lines.push(label + ': ' + (ok ? '対応' : '非対応'));
+    }
+  }
+  $('pre').textContent = lines.join('\n');
+}
+
+// ---------- 計算（実機なしで検査できる部分） ----------
+function makeTapCounter() {
+  return { contact: false, tContact: 0, tRelease: -1e9, count: 0, held: false };
+}
+// 指先の間隔 dist（m）と時刻 t（秒）を受け取り、動作が確定したら {count, hold} を返す
+function updateTap(s, dist, t, cfg) {
+  let ev = null;
+  if (!s.contact && dist <= cfg.tapOn) {
+    s.contact = true; s.tContact = t; s.held = false;
+    s.count = (s.count > 0 && (t - s.tRelease) <= cfg.gap) ? s.count + 1 : 1;
+  } else if (s.contact && dist >= cfg.tapOff) {
+    s.contact = false; s.tRelease = t;
+    if (s.held) s.count = 0;
+  }
+  if (s.contact && !s.held && (t - s.tContact) > cfg.hold) {
+    s.held = true;
+    ev = { count: s.count, hold: true };
+  }
+  if (!s.contact && s.count > 0 && (t - s.tRelease) > cfg.gap) {
+    ev = { count: s.count, hold: false };
+    s.count = 0;
+  }
+  return ev;
+}
+function zoneOf(leftDeg, downDeg, cfg) {
+  if (downDeg >= cfg.downMin) {
+    if (leftDeg >= cfg.panelLeft) return '板';
+    if (leftDeg >= cfg.bandLeft) return '帯';
+  }
+  return '中央';
+}
+// 頭から見た方向（左が正、下が正、単位は度）
+function dirFromHead(point, headPos, headQuat) {
+  const v = point.clone().sub(headPos).applyQuaternion(headQuat.clone().invert());
+  return {
+    left: Math.atan2(-v.x, -v.z) * 180 / Math.PI,
+    down: Math.atan2(-v.y, Math.hypot(v.x, v.z)) * 180 / Math.PI
+  };
+}
+// 手のひらから外へ向かう向き（W:手首、I:人差し指の付け根、P:小指の付け根）
+function palmNormal(W, I, P, side) {
+  const a = I.clone().sub(W), b = P.clone().sub(W);
+  const n = (side === 'right') ? a.cross(b) : b.cross(a);
+  return n.normalize();
+}
+
+// ---------- 描画の準備 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.xr.enabled = true;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 50);
+
+const cvs = document.createElement('canvas');
+cvs.width = 1024; cvs.height = 768;
+const ctx = cvs.getContext('2d');
+const tex = new THREE.CanvasTexture(cvs);
+tex.colorSpace = THREE.SRGBColorSpace;
+const panel = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.8, 0.6),
+  // 文字の板は、現実の物や手に隠されないように、常に最前面に描く
+  new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthTest: false, depthWrite: false })
+);
+panel.renderOrder = 10;
+panel.visible = false;
+scene.add(panel);
+
+// 前後関係を確かめるための立方体（一辺15cm）。開始Aで奥行き計測が働けば、手前に出した手がこれを隠す
+const cube = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshNormalMaterial());
+cube.visible = false;
+scene.add(cube);
+
+function drawPanel(lines) {
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  ctx.fillStyle = 'rgba(0,0,0,0.88)';
+  ctx.fillRect(0, 0, cvs.width, cvs.height);
+  ctx.font = '28px sans-serif';
+  ctx.textBaseline = 'top';
+  let y = 14;
+  for (const line of lines) {
+    ctx.fillStyle = line.startsWith('エラー') && !line.endsWith('なし') ? '#ff8080' : '#ffffff';
+    ctx.fillText(line, 18, y, cvs.width - 36);
+    y += 41;
+  }
+  tex.needsUpdate = true;
+}
+
+function makeHand(side, color) {
+  const h = {
+    side, tracked: false, joints: 0, dist: NaN, minDist: Infinity,
+    tap: makeTapCounter(), prevContact: false, zoneAtContact: '-',
+    palmToFace: false, left: 0, down: 0, zone: '-',
+    last: 'まだなし', tally: [0, 0, 0, 0], spheres: []
+  };
+  const geo = new THREE.SphereGeometry(1, 12, 8);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false });
+  for (let i = 0; i < 25; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    m.visible = false;
+    scene.add(m);
+    h.spheres.push(m);
+  }
+  return h;
+}
+const HANDS = { left: makeHand('left', 0x33ddff), right: makeHand('right', 0xffcc33) };
+
+const headPos = new THREE.Vector3();
+const headQuat = new THREE.Quaternion();
+let haveHead = false;
+const state = {
+  mode: '-', blend: '-', features: '-', nHands: 0, nCtrl: 0,
+  depth: '未確認', fps: 0, frames: 0, tFps: 0, tText: 0, tDepth: 0,
+  bothSince: -1, panelPlaced: false
+};
+const panelTarget = new THREE.Vector3();
+
+function updateHand(h, src, frame, refSpace, t) {
+  const pos = {};
+  let n = 0, i = 0;
+  for (const s of h.spheres) s.visible = false;
+  for (const space of src.hand.values()) {
+    const pose = frame.getJointPose(space, refSpace);
+    if (pose) {
+      const p = pose.transform.position;
+      const v = new THREE.Vector3(p.x, p.y, p.z);
+      pos[space.jointName] = v;
+      const s = h.spheres[i];
+      if (s) { s.visible = true; s.position.copy(v); s.scale.setScalar(pose.radius || 0.008); }
+      n++;
+    }
+    i++;
+  }
+  h.tracked = n > 0;
+  h.joints = n;
+
+  const a = pos['thumb-tip'], b = pos['index-finger-tip'];
+  let dist = Infinity;
+  if (a && b) {
+    dist = a.distanceTo(b);
+    h.dist = dist;
+    if (dist < h.minDist) h.minDist = dist;
+    if (haveHead) {
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      const d = dirFromHead(mid, headPos, headQuat);
+      h.left = d.left; h.down = d.down;
+      h.zone = zoneOf(d.left, d.down, CFG);
+    }
+  } else {
+    h.dist = NaN;
+  }
+
+  const W = pos['wrist'], I = pos['index-finger-phalanx-proximal'], P = pos['pinky-finger-phalanx-proximal'];
+  if (W && I && P && haveHead) {
+    const nrm = palmNormal(W, I, P, h.side);
+    const center = W.clone().add(I).add(P).multiplyScalar(1 / 3);
+    const toHead = headPos.clone().sub(center).normalize();
+    h.palmToFace = nrm.dot(toHead) > CFG.palmCos;
+  }
+
+  stepTap(h, dist, t);
+}
+
+function clearHand(h, t) {
+  h.tracked = false; h.joints = 0; h.dist = NaN;
+  for (const s of h.spheres) s.visible = false;
+  stepTap(h, Infinity, t);
+}
+
+function stepTap(h, dist, t) {
+  const ev = updateTap(h.tap, dist, t, CFG);
+  if (h.tap.contact && !h.prevContact) h.zoneAtContact = h.zone;
+  h.prevContact = h.tap.contact;
+  if (ev) {
+    h.tally[Math.min(ev.count, 3)]++;
+    h.last = ev.count + '回' + (ev.hold ? '（保ったまま）' : '') + '・領域:' + h.zoneAtContact;
+  }
+}
+
+function checkDepth(frame, session, refSpace) {
+  let usage = null, fmt = null;
+  try { usage = session.depthUsage; fmt = session.depthDataFormat; }
+  catch (e) { return '使えない（この表示では有効になっていない）'; }
+  if (!usage) return '使えない（この表示では有効になっていない）';
+  try {
+    const pose = frame.getViewerPose(refSpace);
+    if (!pose || !pose.views.length) return '有効（' + usage + '）。まだ確認できていない';
+    const view = pose.views[0];
+    let d = null;
+    if (usage === 'gpu-optimized') {
+      const binding = renderer.xr.getBinding();
+      if (binding && binding.getDepthInformation) d = binding.getDepthInformation(view);
+    } else if (frame.getDepthInformation) {
+      d = frame.getDepthInformation(view);
+    }
+    if (d) return '使える（' + usage + '・' + fmt + '・' + d.width + '×' + d.height + '）';
+    return '有効だが、距離の画像がまだ来ない（' + usage + '）';
+  } catch (e) {
+    return '取得でエラー（' + e.name + ': ' + e.message + '）';
+  }
+}
+
+function fmtCm(d) { return Number.isFinite(d) ? (d * 100).toFixed(1) + 'cm' : '--'; }
+function fmtDeg(x) { return (x >= 0 ? '' : '-') + Math.abs(x).toFixed(0) + '°'; }
+
+function buildLines() {
+  const L = HANDS.left, R = HANDS.right;
+  const handLine = (h, name) =>
+    name + ' 間隔 ' + fmtCm(h.dist) + '／接触:' + (h.tap.contact ? 'あり' : 'なし') +
+    '／手のひら顔向き:' + (h.palmToFace ? 'はい' : 'いいえ');
+  const dirLine = (h, name) =>
+    name + 'の方向 左 ' + fmtDeg(h.left) + '／下 ' + fmtDeg(h.down) + '／領域:' + h.zone;
+  const tallyLine = (h, name) =>
+    name + 'の回数 1回:' + h.tally[1] + '／2回:' + h.tally[2] + '／3回以上:' + h.tally[3];
+  return [
+    '土台の確認（終わるとき：両手を同時に3秒つまんだまま）',
+    'A 表示: ' + state.mode + '／合成: ' + state.blend,
+    'B 機能: ' + state.features,
+    'C 入力: 手 ' + state.nHands + '／コントローラー ' + state.nCtrl,
+    'D 関節: 左 ' + L.joints + '／右 ' + R.joints,
+    'E ' + handLine(L, '左手'),
+    'F ' + handLine(R, '右手'),
+    'G ' + dirLine(L, '左手'),
+    'H ' + dirLine(R, '右手'),
+    'I 左手の直前の動作: ' + L.last,
+    'J 右手の直前の動作: ' + R.last,
+    'K ' + tallyLine(L, '左手'),
+    'L ' + tallyLine(R, '右手'),
+    'M 奥行き計測: ' + state.depth,
+    'N 描画: ' + state.fps + '回/秒',
+    'O 指先の最小間隔 左 ' + fmtCm(L.minDist) + '／右 ' + fmtCm(R.minDist),
+    'エラー: ' + (errors.length ? errors[errors.length - 1] : 'なし')
+  ];
+}
+
+function placePanel(dt) {
+  if (!haveHead) return;
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(headQuat);
+  fwd.y = 0;
+  if (fwd.lengthSq() < 1e-6) return;
+  fwd.normalize();
+  const desired = headPos.clone().addScaledVector(fwd, 1.0);
+  desired.y = headPos.y + 0.05;
+  if (!state.panelPlaced) {
+    panelTarget.copy(desired);
+    panel.position.copy(desired);
+    state.panelPlaced = true;
+    panel.visible = true;
+    // 立方体は、開始時の正面45cm先、目の高さより30cm下に置いて動かさない
+    cube.position.copy(headPos).addScaledVector(fwd, 0.45);
+    cube.position.y = headPos.y - 0.30;
+    cube.rotation.set(0.5, 0.6, 0);
+    cube.visible = true;
+  } else if (panelTarget.distanceTo(desired) > 0.6) {
+    panelTarget.copy(desired);
+  }
+  panel.position.lerp(panelTarget, Math.min(1, dt * 3));
+  panel.lookAt(headPos);
+}
+
+let lastT = 0;
+function processFrame(t, frame, session, refSpace) {
+  const dt = lastT ? Math.min(0.1, t - lastT) : 0;
+  lastT = t;
+
+  const vp = frame.getViewerPose(refSpace);
+  if (vp) {
+    const p = vp.transform.position, q = vp.transform.orientation;
+    headPos.set(p.x, p.y, p.z);
+    headQuat.set(q.x, q.y, q.z, q.w);
+    haveHead = true;
+  }
+
+  let nHands = 0, nCtrl = 0;
+  const seen = { left: false, right: false };
+  for (const src of session.inputSources) {
+    if (src.hand) {
+      nHands++;
+      if (src.handedness === 'left' || src.handedness === 'right') {
+        seen[src.handedness] = true;
+        updateHand(HANDS[src.handedness], src, frame, refSpace, t);
+      }
+    } else {
+      nCtrl++;
+    }
+  }
+  if (!seen.left) clearHand(HANDS.left, t);
+  if (!seen.right) clearHand(HANDS.right, t);
+  state.nHands = nHands; state.nCtrl = nCtrl;
+
+  // 両手を3秒つまんだままで終了
+  if (HANDS.left.tap.contact && HANDS.right.tap.contact) {
+    if (state.bothSince < 0) state.bothSince = t;
+    else if (t - state.bothSince > 3) { state.bothSince = -1; session.end(); return false; }
+  } else {
+    state.bothSince = -1;
+  }
+
+  state.frames++;
+  if (t - state.tFps >= 1) { state.fps = state.frames; state.frames = 0; state.tFps = t; }
+  if (t - state.tDepth >= 1) { state.depth = checkDepth(frame, session, refSpace); state.tDepth = t; }
+
+  placePanel(dt);
+  if (t - state.tText >= 0.2) { drawPanel(buildLines()); state.tText = t; }
+  return true;
+}
+
+function onFrame(timeMs, frame) {
+  if (!frame) return;
+  const session = renderer.xr.getSession();
+  const refSpace = renderer.xr.getReferenceSpace();
+  if (!session || !refSpace) return;
+  try {
+    if (processFrame(timeMs / 1000, frame, session, refSpace) === false) return;
+  } catch (e) {
+    logError('表示中の失敗: ' + e.name + ': ' + e.message);
+  }
+  renderer.render(scene, camera);
+}
+
+async function start(withDepth) {
+  if (!navigator.xr) { logError('このブラウザには、VR表示の機能（WebXR）がありません。'); return; }
+  const init = {
+    requiredFeatures: ['local-floor'],
+    optionalFeatures: ['hand-tracking', 'layers', 'bounded-floor']
+  };
+  if (withDepth) {
+    init.optionalFeatures.push('depth-sensing');
+    init.depthSensing = { usagePreference: ['gpu-optimized'], dataFormatPreference: [] };
+  }
+  let session;
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', init);
+  } catch (e) {
+    logError('開始' + (withDepth ? 'A' : 'B') + 'に失敗: ' + e.name + ': ' + e.message);
+    return;
+  }
+  try {
+    state.mode = 'immersive-ar';
+    state.blend = session.environmentBlendMode || '不明';
+    state.features = session.enabledFeatures ? Array.from(session.enabledFeatures).join(', ') : '（一覧を取得できない）';
+    state.panelPlaced = false; haveHead = false; lastT = 0; state.bothSince = -1;
+    session.addEventListener('end', () => {
+      renderer.setAnimationLoop(null);
+      panel.visible = false;
+      cube.visible = false;
+      $('result').textContent = buildLines().slice(1).join('\n');
+    });
+    renderer.xr.setReferenceSpaceType('local-floor');
+    await renderer.xr.setSession(session);
+    renderer.setAnimationLoop(onFrame);
+  } catch (e) {
+    logError('開始後の準備に失敗: ' + e.name + ': ' + e.message);
+    try { await session.end(); } catch (e2) { /* すでに終了している */ }
+  }
+}
+
+$('btnA').addEventListener('click', () => start(true));
+$('btnB').addEventListener('click', () => start(false));
+preCheck();
+
+// 実機なしの検査用
+window.__test = { CFG, makeTapCounter, updateTap, zoneOf, dirFromHead, palmNormal, processFrame, buildLines, HANDS, state, THREE };
+</script>
+</body>
+</html>
