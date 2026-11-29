@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRビューア（本体 第3版）</title>
+<title>VRビューア（本体 第3版・修正1）</title>
 <style>
   body { font-family: sans-serif; background: #111; color: #eee; margin: 18px; font-size: 18px; line-height: 1.6; }
   h1 { font-size: 24px; margin: 0 0 8px; }
@@ -33,7 +33,7 @@
 </script>
 </head>
 <body>
-<h1>VRビューア（本体 第3版）</h1>
+<h1>VRビューア（本体 第3版・修正1）</h1>
 <p class="note">このページの操作は、ヘッドセットをかぶって、ヘッドセットのブラウザでこのページを開いたときに行います。PCでは、このページが表示されるところまでを確かめます。</p>
 
 <h2>1. モデルを選ぶ</h2>
@@ -53,13 +53,12 @@
 <p class="note">開始A：ヘッドセットの奥行き計測を使い、モデルより手前にある現実の物（手、腕、机など）がモデルを隠します。開始B：追跡した手の形の部分だけ、手が見えます。</p>
 <label><input type="checkbox" id="openAtStart"> 開始したとき、メニューの板を最初から出しておく（左ななめ前に出ます）</label>
 
-<h2>VR表示の中での操作（第3版。形・割り当て・値は、板で変えられます）</h2>
+<h2>VR表示の中での操作（第3版・修正1。形・割り当て・値は、板で変えられます）</h2>
 <ul>
-  <li>掴む：親指の先と人差し指の先を、13cm以上に大きく開きます。手をモデルのそば（モデルを囲む箱から3cm以内）に入れてから、この形を作ると掴めます。先に開いた手をモデルへ入れても掴みません（場所は、形ができた瞬間の位置で判定します）。10cm以下に閉じると放します。左右どちらの手でも同じです。</li>
+  <li>掴む：親指の先と人差し指の先を、14.5cm以上に大きく開きます。手をモデルのそば（モデルを囲む箱から3cm以内）に入れてから、この形を作ると掴めます。先に開いた手をモデルへ入れても掴みません（場所は、形ができた瞬間の位置で判定します）。10cm以下に閉じると放します。左右どちらの手でも同じです。</li>
+  <li>掴んでいる間に手を動かす・回すと、モデルが手と同じだけ動き、回ります。</li>
+  <li>両手：左右の手が両方とも掴むの形になると、両手で移動・回転・拡大縮小ができます。左右の順番も、場所も問いません（両手ともモデルから離れていても始まります）。片方の手を閉じると、残った手だけの移動・回転に戻ります。</li>
   <li>ピンチ：親指の先と中指の先を付け、人差し指は伸ばして親指から5cm以上離します。</li>
-  <li>モデルの面のすぐそば（1cm以内）でピンチして、そのまま保つと（約0.4秒後から）、掴むのと同じようにモデルを動かせます。</li>
-  <li>掴む・ピンチのどちらでも、手を動かす・回すと、モデルが手と同じだけ動き、回ります。</li>
-  <li>両手：左右の手が両方ともピンチして保った状態になると、両手で移動・回転・拡大縮小ができます。左右の順番も、場所も問いません。</li>
   <li>メニューの板を出す・消す：ピンチを2回続けて行い、2回目を保ちます。</li>
   <li>板のボタンとスライダー：人差し指の先で触れます。スライダーは、白い突起に触れたまま左右に動かし、指を引いて決定します。</li>
   <li>板を動かす：板の下の灰色の帯をピンチして、そのまま動かします。</li>
@@ -89,7 +88,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.__loaded = true;
 
-const VERSION = '本体 第3版';
+const VERSION = '本体 第3版・修正1';
+const SETTINGS_REV = 1;     // 保存してある設定の版。初期の割り当てを変えたときに上げる
 const STORE_KEY = 'vrviewer_settings_v3';
 const RECORD_KEY = 'vrviewer_last';
 
@@ -117,21 +117,24 @@ const DEFAULTS = {
   panelClear: 10, sliderPlay: 0.3, sliderBack: 0.10, sliderNear: 1.0,
   panelSide: 'left', panelEdge: 35, bandWidth: 10, zoneTop: 5, palmDeg: 60,
   // 表示
-  handWindow: true, windowScale: 1.3, fitSize: 30, openAtStart: true
+  handWindow: true,
+  fingerScale: 1.0,     // 手の形の窓：指の太さ（倍）
+  fingerTaper: 0.80,    // 手の形の窓：指の先の太さ（付け根を1として）
+  palmRim: 1.0,         // 手の形の窓：手のひらの縁（倍）
+  fitSize: 30, openAtStart: true
 };
 // 形（定義）。st は 人・中・薬・小 の順で、0：問わない／1：親指に付いている／2：親指から離れている
 const DEFAULT_DEFS = () => [
   { id: 1, name: 'ピンチ', st: [2, 1, 0, 0], on: 1.5, off: 2.5, far: 5, farOff: 3, palm: false },
-  { id: 2, name: '掴む', st: [2, 0, 0, 0], on: 1.5, off: 2.5, far: 13, farOff: 10, palm: false }
+  { id: 2, name: '掴む', st: [2, 0, 0, 0], on: 1.5, off: 2.5, far: 14.5, farOff: 10, palm: false }
 ];
 // 割り当て。op：move（移動回転）／scale（拡大縮小＋移動回転）／panel（メイン板を出す・消す）
 const DEFAULT_ASSIGN = () => [
   { op: 'move', def: 2, count: 1, mode: 'hold', wrist: false, hand: 'either', where: 'box' },
-  { op: 'move', def: 1, count: 1, mode: 'hold', wrist: false, hand: 'either', where: 'surface' },
-  { op: 'scale', def: 1, count: 1, mode: 'hold', wrist: false, hand: 'both', where: 'none' },
+  { op: 'scale', def: 2, count: 1, mode: 'hold', wrist: false, hand: 'both', where: 'none' },
   { op: 'panel', def: 1, count: 2, mode: 'hold', wrist: false, hand: 'either', where: 'none' }
 ];
-const S = Object.assign({}, DEFAULTS, { defs: DEFAULT_DEFS(), assign: DEFAULT_ASSIGN() });
+const S = Object.assign({}, DEFAULTS, { defs: DEFAULT_DEFS(), assign: DEFAULT_ASSIGN(), rev: SETTINGS_REV });
 function validDef(d) {
   return d && typeof d.id === 'number' && typeof d.name === 'string' && Array.isArray(d.st) && d.st.length === 4 &&
     ['on', 'off', 'far', 'farOff'].every((k) => typeof d[k] === 'number');
@@ -148,12 +151,14 @@ function loadSettings() {
     for (const k in DEFAULTS) if (k in o && typeof o[k] === typeof DEFAULTS[k]) S[k] = o[k];
     if (Array.isArray(o.defs) && o.defs.length && o.defs.every(validDef)) S.defs = o.defs.map((d) => Object.assign({ palm: false }, d, { palm: !!d.palm }));
     if (Array.isArray(o.assign) && o.assign.every(validAssign)) S.assign = o.assign.map((a) => Object.assign({}, a, { wrist: !!a.wrist }));
+    // 前の版で保存した設定：形と数値は引き継ぎ、割り当てだけを新しい初期値にする（初期の割り当てを変えたため）
+    if (o.rev !== SETTINGS_REV) { S.assign = DEFAULT_ASSIGN(); S.rev = SETTINGS_REV; saveSettings(); }
   } catch (e) { /* 読めない場合は初期値のまま */ }
 }
 function saveSettings() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 保存できない場合は何もしない */ }
 }
-function resetSettings() { Object.assign(S, DEFAULTS); S.defs = DEFAULT_DEFS(); S.assign = DEFAULT_ASSIGN(); saveSettings(); }
+function resetSettings() { Object.assign(S, DEFAULTS); S.defs = DEFAULT_DEFS(); S.assign = DEFAULT_ASSIGN(); S.rev = SETTINGS_REV; saveSettings(); }
 loadSettings();
 const defById = (id) => S.defs.find((d) => d.id === id) || null;
 
@@ -823,32 +828,10 @@ const JOINTS = ['wrist',
   'pinky-finger-metacarpal', 'pinky-finger-phalanx-proximal', 'pinky-finger-phalanx-intermediate', 'pinky-finger-phalanx-distal', 'pinky-finger-tip'];
 const JI = {};
 JOINTS.forEach((n, i) => { JI[n] = i; });
-// 手の形の窓に使う「骨」（関節の組）。4つ目の値は、太さの下限（m）
-const BONES = [];
-(function () {
-  const add = (a, b, minR) => BONES.push([JI[a], JI[b], minR || 0]);
-  add('thumb-metacarpal', 'thumb-phalanx-proximal'); add('thumb-phalanx-proximal', 'thumb-phalanx-distal'); add('thumb-phalanx-distal', 'thumb-tip');
-  for (const f of ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger']) {
-    add(f + '-metacarpal', f + '-phalanx-proximal', 0.011);
-    add(f + '-phalanx-proximal', f + '-phalanx-intermediate');
-    add(f + '-phalanx-intermediate', f + '-phalanx-distal');
-    add(f + '-phalanx-distal', f + '-tip');
-    add('wrist', f + '-metacarpal', 0.012);
-    add('wrist', f + '-phalanx-proximal', 0.012);   // 手のひらを埋める
-  }
-  add('wrist', 'thumb-metacarpal', 0.012);
-  add('thumb-metacarpal', 'index-finger-metacarpal', 0.011);
-  add('thumb-phalanx-proximal', 'index-finger-metacarpal', 0.010);
-  add('thumb-phalanx-proximal', 'index-finger-phalanx-proximal', 0.008);  // 親指と人差し指の間の膜
-  add('index-finger-phalanx-proximal', 'middle-finger-phalanx-proximal', 0.010);
-  add('middle-finger-phalanx-proximal', 'ring-finger-phalanx-proximal', 0.010);
-  add('ring-finger-phalanx-proximal', 'pinky-finger-phalanx-proximal', 0.010);
-  add('index-finger-metacarpal', 'pinky-finger-metacarpal', 0.012);
-})();
-
 function makeHand(side) {
   return {
-    side, P: JOINTS.map(() => new THREE.Vector3()), Rad: new Float32Array(25), V: new Array(25).fill(false), n: 0,
+    side, P: JOINTS.map(() => new THREE.Vector3()), V: new Array(25).fill(false), n: 0,
+    sizeW: 0,            // 手の大きさ（人差し指と小指の付け根の関節の間隔。手の形の窓の太さの基準）
     // 指先（親・人・中・薬・小）と、親指の先から各指先までの間隔
     tips: [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), tipV: new Array(5).fill(false), fd: new Array(4).fill(NaN),
     mid: null, palmPos: null, palmQ: null,
@@ -862,45 +845,175 @@ function makeHand(side) {
 }
 const HANDS = { left: makeHand('left'), right: makeHand('right') };
 
-// 手の形の窓：色は描かず、奥行きだけを書く。モデルより先に描くことで、手が手前にある部分ではモデルが描かれない
-const occMat = new THREE.MeshBasicMaterial({ colorWrite: false });
-const occSpheres = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), occMat, 50);
-const occBones = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), occMat, BONES.length * 2);
-for (const im of [occSpheres, occBones]) {
-  im.renderOrder = -10; im.frustumCulled = false; im.count = 0;
-  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  scene.add(im);
+// =====================================================================
+// 手の形の窓
+// =====================================================================
+// 色は描かず、奥行きだけを書く。モデルより先に描くことで、手が手前にある部分ではモデルが描かれない。
+// 形の作り方：関節の位置に球を置き、隣の球との間を、太さが連続して変わる筒（2つの球に接する円すい）でつなぐ。
+// 手のひらは、手首の両端・付け根の手前の関節・付け根の関節を結んだ面に、厚みと丸い縁を付ける。
+// 太さは、手の大きさ（人差し指と小指の付け根の関節の間隔）に比例させる。ヘッドセットが返す太さの値は使わない。
+const HAND_REF_W = 0.062;                                      // 基準にした手の大きさ（m）。下の半径は、この大きさの手での値
+const FINGER_BASE_R = [0.0095, 0.0095, 0.0090, 0.0080];        // 指の付け根の半径（人・中・薬・小）
+const KNUCKLE_R = [0.0105, 0.0105, 0.0105, 0.0100];            // 手のひらの、指の付け根の位置での半径
+const WEB_R = [0.0090, 0.0090, 0.0085, 0.0080];                // 指の付け根の間をつなぐ面の半径
+const THUMB_R = 0.0110, THENAR_R = 0.0150, HEEL_R = 0.0125, WRIST_HALF = 0.016;
+// 手の形を、球・筒・面の一覧にする。cfg：{ fingerScale, fingerTaper, palmRim }
+function handShape(h, cfg) {
+  const P = h.P, V = h.V, out = { sph: [], cones: [], tris: [], k: 1 };
+  const iW = 0, iKi = 6, iKp = 21;
+  if (!V[iW] || !V[iKi] || !V[iKp]) return out;
+  const wNow = P[iKi].distanceTo(P[iKp]);
+  if (!(wNow > 0.02)) return out;
+  h.sizeW = h.sizeW ? h.sizeW + (wNow - h.sizeW) * 0.03 : wNow;     // 手の大きさは、ゆっくり追従させる
+  const k = Math.min(1.4, Math.max(0.7, h.sizeW / HAND_REF_W));
+  out.k = k;
+  const kf = k * cfg.fingerScale, kp = k * cfg.palmRim, tp = cfg.fingerTaper;
+  const node = (p, r) => { const nd = [p, r]; out.sph.push(nd); return nd; };
+  const cone = (a, b) => { if (a && b) out.cones.push([a[0], a[1], b[0], b[1]]); };
+  const tri = (a, b, c, n) => { if (a && b && c) out.tris.push([a[0], a[1], b[0], b[1], c[0], c[1], n]); };
+  const triNormal = (a, b, c) => { const nn = b[0].clone().sub(a[0]).cross(c[0].clone().sub(a[0])); return nn.lengthSq() > 1e-12 ? nn.normalize() : null; };
+  // 手のひらの向き：y＝手首→指の付け根、x＝小指側→人差し指側、n＝手のひらの面に垂直
+  const y = P[iKi].clone().add(P[iKp]).multiplyScalar(0.5).sub(P[iW]).normalize();
+  const x = P[iKi].clone().sub(P[iKp]); x.addScaledVector(y, -x.dot(y)).normalize();
+  const n = x.clone().cross(y).normalize();
+  // 指：付け根 → 第2関節 → 第1関節 → 先。先の球は、先の関節から少し手前に置く（球の半径ぶん、指先より外へ出すぎないように）
+  const rr = [1, 1 - (1 - tp) * 0.35, 1 - (1 - tp) * 0.7, tp];
+  const kn = [null, null, null, null], wb = [null, null, null, null];
+  for (let f = 0; f < 4; f++) {
+    const b = 5 + f * 5, rb = FINGER_BASE_R[f] * kf;
+    let prev = null;
+    for (let j = 0; j < 4; j++) {
+      const idx = b + 1 + j;
+      if (!V[idx]) break;
+      let p = P[idx];
+      if (j === 3) { const d = P[idx - 1].clone().sub(p), L = d.length(); if (L > 1e-4) p = p.clone().addScaledVector(d, Math.min(0.5, 0.0025 * k / L)); }
+      const nd = node(p, rb * rr[j]);
+      cone(prev, nd); prev = nd;
+    }
+    if (V[b + 1]) {
+      kn[f] = node(P[b + 1], KNUCKLE_R[f] * kp);
+      if (V[b + 2]) wb[f] = node(P[b + 1].clone().lerp(P[b + 2], 0.3), WEB_R[f] * kp);
+    }
+  }
+  // 親指：付け根の手前の関節（ここは手のひらの一部として太くする）→ 付け根 → 第1関節 → 先
+  let thMC = null, thPx = null;
+  if (V[1]) thMC = node(P[1], THENAR_R * kp);
+  {
+    const rt = THUMB_R * kf, tr = [1, 1 - (1 - tp) * 0.6, tp];
+    let prev = thMC;
+    for (let j = 0; j < 3; j++) {
+      const idx = 2 + j;
+      if (!V[idx]) break;
+      let p = P[idx];
+      if (j === 2) { const d = P[idx - 1].clone().sub(p), L = d.length(); if (L > 1e-4) p = p.clone().addScaledVector(d, Math.min(0.5, 0.0025 * k / L)); }
+      const nd = node(p, rt * tr[j]);
+      if (j === 0) thPx = nd;
+      cone(prev, nd); prev = nd;
+    }
+  }
+  // 手のひら：縁を丸めた板。外周を筒でつなぎ、上下の面を張る
+  const wU = node(P[iW].clone().addScaledVector(x, -WRIST_HALF * k), HEEL_R * kp);
+  const wR = node(P[iW].clone().addScaledVector(x, WRIST_HALF * k), HEEL_R * kp);
+  const mcP = V[20] ? node(P[20], HEEL_R * kp) : null, mcI = V[5] ? node(P[5], HEEL_R * kp) : null;
+  const ring = [wU, mcP, kn[3], kn[2], kn[1], kn[0], mcI, wR].filter((v) => v);
+  if (ring.length >= 3) {
+    const c = new THREE.Vector3(); let rc = 0;
+    for (const v of ring) { c.add(v[0]); rc += v[1]; }
+    const cen = [c.multiplyScalar(1 / ring.length), rc / ring.length];
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b2 = ring[(i + 1) % ring.length];
+      cone(a, b2); tri(cen, a, b2, n);
+    }
+  }
+  // 指の付け根の間：付け根の関節の列と、そこから指へ3割進んだ点の列を、面でつなぐ
+  for (let f = 0; f < 4; f++) {
+    cone(kn[f], wb[f]);
+    if (f < 3) { cone(wb[f], wb[f + 1]); tri(kn[f], kn[f + 1], wb[f + 1], n); tri(kn[f], wb[f + 1], wb[f], n); }
+  }
+  // 親指の付け根まわり：手首の親指側・親指の付け根の手前・人差し指の付け根の手前 を結ぶ面と、親指と人差し指の間の面
+  if (thMC) {
+    cone(wR, thMC); cone(thMC, mcI);
+    if (mcI) { const nn = triNormal(wR, thMC, mcI); if (nn) tri(wR, thMC, mcI, nn); }
+    if (thPx && kn[0]) {
+      const a = node(thMC[0], 0.009 * kp), b2 = node(thPx[0], 0.007 * kp), c2 = node(kn[0][0], 0.007 * kp);
+      cone(a, b2); cone(b2, c2); cone(c2, a);
+      const nn = triNormal(a, b2, c2); if (nn) tri(a, b2, c2, nn);
+    }
+  }
+  return out;
 }
-const _mat = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _d = new THREE.Vector3();
+
+const occMat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+const OCC_MAX_SPH = 120, OCC_SEG = 10, OCC_MAX_VERT = 9000;
+const occSpheres = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), occMat, OCC_MAX_SPH);
+occSpheres.count = 0; occSpheres.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+const occHullPos = new Float32Array(OCC_MAX_VERT * 3);
+const occHullGeo = new THREE.BufferGeometry();
+occHullGeo.setAttribute('position', new THREE.BufferAttribute(occHullPos, 3).setUsage(THREE.DynamicDrawUsage));
+occHullGeo.setDrawRange(0, 0);
+const occHull = new THREE.Mesh(occHullGeo, occMat);
+for (const m of [occSpheres, occHull]) { m.renderOrder = -10; m.frustumCulled = false; scene.add(m); }
+const _mat = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+const _cu = new THREE.Vector3(), _e1 = new THREE.Vector3(), _e2 = new THREE.Vector3();
+const OCC_COS = [], OCC_SIN = [];
+for (let i = 0; i <= OCC_SEG; i++) { OCC_COS.push(Math.cos(i / OCC_SEG * Math.PI * 2)); OCC_SIN.push(Math.sin(i / OCC_SEG * Math.PI * 2)); }
+// 2つの球（中心a・半径ra、中心b・半径rb）に接する円すいの側面を、三角形として buf に書く。戻り値は、書いた後の頂点の数
+function writeCone(buf, nv, a, ra, b, rb) {
+  _cu.subVectors(b, a);
+  const L = _cu.length();
+  if (L < 1e-5 || nv + OCC_SEG * 6 > OCC_MAX_VERT) return nv;
+  _cu.multiplyScalar(1 / L);
+  let s = (ra - rb) / L;                       // 円すいの開きの角度の正弦
+  if (s > 0.98) s = 0.98; else if (s < -0.98) s = -0.98;
+  const c = Math.sqrt(1 - s * s);
+  // 球と円すいが接する円：中心は軸に沿って r·s だけずれ、半径は r·c
+  const ax = a.x + _cu.x * ra * s, ay = a.y + _cu.y * ra * s, az = a.z + _cu.z * ra * s, Ra = ra * c;
+  const bx = b.x + _cu.x * rb * s, by = b.y + _cu.y * rb * s, bz = b.z + _cu.z * rb * s, Rb = rb * c;
+  if (Math.abs(_cu.y) < 0.9) _e1.set(0, 1, 0); else _e1.set(1, 0, 0);
+  _e1.cross(_cu).normalize(); _e2.crossVectors(_cu, _e1);
+  let o = nv * 3;
+  for (let i = 0; i < OCC_SEG; i++) {
+    const d0x = _e1.x * OCC_COS[i] + _e2.x * OCC_SIN[i], d0y = _e1.y * OCC_COS[i] + _e2.y * OCC_SIN[i], d0z = _e1.z * OCC_COS[i] + _e2.z * OCC_SIN[i];
+    const d1x = _e1.x * OCC_COS[i + 1] + _e2.x * OCC_SIN[i + 1], d1y = _e1.y * OCC_COS[i + 1] + _e2.y * OCC_SIN[i + 1], d1z = _e1.z * OCC_COS[i + 1] + _e2.z * OCC_SIN[i + 1];
+    const A0x = ax + d0x * Ra, A0y = ay + d0y * Ra, A0z = az + d0z * Ra, B0x = bx + d0x * Rb, B0y = by + d0y * Rb, B0z = bz + d0z * Rb;
+    const A1x = ax + d1x * Ra, A1y = ay + d1y * Ra, A1z = az + d1z * Ra, B1x = bx + d1x * Rb, B1y = by + d1y * Rb, B1z = bz + d1z * Rb;
+    buf[o++] = A0x; buf[o++] = A0y; buf[o++] = A0z; buf[o++] = B0x; buf[o++] = B0y; buf[o++] = B0z; buf[o++] = B1x; buf[o++] = B1y; buf[o++] = B1z;
+    buf[o++] = A0x; buf[o++] = A0y; buf[o++] = A0z; buf[o++] = B1x; buf[o++] = B1y; buf[o++] = B1z; buf[o++] = A1x; buf[o++] = A1y; buf[o++] = A1z;
+  }
+  return nv + OCC_SEG * 6;
+}
+// 厚みのある三角形：各頂点を、面に垂直な向きへ半径ぶんずらした上下2枚の面を書く
+function writeThickTri(buf, nv, t) {
+  if (nv + 6 > OCC_MAX_VERT) return nv;
+  const n = t[6];
+  let o = nv * 3;
+  for (const sg of [1, -1]) {
+    for (let i = 0; i < 3; i++) {
+      const p = t[i * 2], r = t[i * 2 + 1] * sg;
+      buf[o++] = p.x + n.x * r; buf[o++] = p.y + n.y * r; buf[o++] = p.z + n.z * r;
+    }
+  }
+  return nv + 6;
+}
 function updateOccluders() {
-  let ns = 0, nb = 0;
+  let ns = 0, nv = 0;
   if (S.handWindow) {
-    const k = S.windowScale;
     for (const side of ['left', 'right']) {
       const h = HANDS[side];
       if (h.n === 0) continue;
-      for (let i = 0; i < 25; i++) {
-        if (!h.V[i]) continue;
-        const r = Math.max(h.Rad[i], 0.006) * k;
-        _mat.compose(h.P[i], _q.identity(), _s.set(r, r, r));
+      const sh = handShape(h, S);
+      for (const sp of sh.sph) {
+        if (ns >= OCC_MAX_SPH) break;
+        _mat.compose(sp[0], _q.identity(), _s.set(sp[1], sp[1], sp[1]));
         occSpheres.setMatrixAt(ns++, _mat);
       }
-      for (const [a, b, minR] of BONES) {
-        if (!h.V[a] || !h.V[b]) continue;
-        _d.subVectors(h.P[b], h.P[a]);
-        const len = _d.length();
-        if (len < 1e-5) continue;
-        const r = Math.max(h.Rad[a], h.Rad[b], minR, 0.006) * k;
-        _p.addVectors(h.P[a], h.P[b]).multiplyScalar(0.5);
-        _q.setFromUnitVectors(_up, _d.multiplyScalar(1 / len));
-        _mat.compose(_p, _q, _s.set(r, len, r));
-        occBones.setMatrixAt(nb++, _mat);
-      }
+      for (const c of sh.cones) nv = writeCone(occHullPos, nv, c[0], c[1], c[2], c[3]);
+      for (const t of sh.tris) nv = writeThickTri(occHullPos, nv, t);
     }
   }
-  occSpheres.count = ns; occBones.count = nb;
-  occSpheres.instanceMatrix.needsUpdate = true; occBones.instanceMatrix.needsUpdate = true;
+  occSpheres.count = ns; occSpheres.instanceMatrix.needsUpdate = true;
+  occHullGeo.setDrawRange(0, nv); occHullGeo.attributes.position.needsUpdate = true;
 }
 
 // =====================================================================
@@ -1064,7 +1177,9 @@ function pageRows(pg) {
   ];
   if (pg === 5) return [
     { t: 'toggle', key: 'handWindow', label: '手の形の窓' },
-    sl('windowScale', '窓の大きさ', 0.5, 2.0, 0.05, '倍', 2),
+    sl('fingerScale', '窓：指の太さ', 0.6, 1.4, 0.05, '倍', 2),
+    sl('fingerTaper', '窓：指の先の太さ（付け根比）', 0.6, 1.0, 0.05, '', 2),
+    sl('palmRim', '窓：手のひらの縁', 0.6, 1.4, 0.05, '倍', 2),
     sl('fitSize', '最初の大きさ', 10, 100, 5, 'cm', 0),
     { t: 'toggle', key: 'openAtStart', label: '開始時に板を出す' },
     { t: 'text', get: () => (R.errCount ? 'エラー（' + R.errCount + '回）[' + R.errStage + '] ' + R.errMsg : 'エラー: なし') },
@@ -1409,9 +1524,17 @@ function readHand(h, src, frame, refSpace, t) {
     if (pose) {
       const p = pose.transform.position;
       h.P[i].set(p.x, p.y, p.z);
-      h.Rad[i] = pose.radius || 0.008;
       h.V[i] = true; n++;
     }
+  }
+  // 見失った手が「全部の関節が同じ1点にある手」として返ってくることがある。その場合は、見えていない手として扱う
+  if (n > 1) {
+    let first = -1, ext = 0;
+    for (let i = 0; i < 25; i++) {
+      if (!h.V[i]) continue;
+      if (first < 0) first = i; else ext = Math.max(ext, h.P[i].distanceToSquared(h.P[first]));
+    }
+    if (ext < 0.02 * 0.02) { clearHand(h); return; }
   }
   h.n = n;
   for (let k = 0; k < 5; k++) { h.tipV[k] = h.V[TIP[k]]; if (h.tipV[k]) h.tips[k].copy(h.P[TIP[k]]); }
@@ -1524,10 +1647,16 @@ function startOne(k) {
   if (S.manip === 0) { G.hold = beginHold(M, h.palmPos, h.palmQ); G.grab = null; }
   else { G.grab = beginGrab(M, h.ds[k.def].P, h.palmQ, cylCfg()); G.hold = null; }
 }
+// 両手の操作の基準点：付いている指がある形（ピンチなど）は「つまんだ点」、ない形（掴むなど）は手の甲の位置。
+// 指先の中点は、掴んでいる間も指の開きにつれて動くので、基準にするとモデルの大きさが揺れる
+function twoPoint(k) {
+  const h = HANDS[k.side], d = defById(k.def);
+  return (d && d.st.includes(1)) ? h.ds[k.def].P : h.palmPos;
+}
 function startTwo(kl, kr) {
   const a = HANDS.left, b = HANDS.right;
   G.mode = 'two'; G.keys = [kl, kr]; G.hold = null; G.grab = null;
-  G.two = beginTwo(a.ds[kl.def].P, b.ds[kr.def].P, a.palmQ, b.palmQ);
+  G.two = beginTwo(twoPoint(kl), twoPoint(kr), a.palmQ, b.palmQ);
 }
 function endOp() { G.mode = 'none'; G.keys = []; G.hold = null; G.grab = null; G.two = null; G.hist.length = 0; }
 // 飛びによる解除が確定したとき：モデルを、保留が始まった瞬間の位置・向き・大きさに戻す
@@ -1582,7 +1711,7 @@ function stepModelOps(t, bad) {
     const al = keyAlive(G.keys[0]), ar = keyAlive(G.keys[1]);
     if (al && ar) {
       const a = HANDS.left, b = HANDS.right, base = cm(S.fitSize) / M.size;
-      updateTwo(G.two, M, a.ds[G.keys[0].def].P, b.ds[G.keys[1].def].P, a.palmQ, b.palmQ, { twist: S.twoTwist, minScale: base * 0.02, maxScale: base * 50 });
+      updateTwo(G.two, M, twoPoint(G.keys[0]), twoPoint(G.keys[1]), a.palmQ, b.palmQ, { twist: S.twoTwist, minScale: base * 0.02, maxScale: base * 50 });
     } else if (al) startOne(G.keys[0]);      // 片方を離したら、残った手で持ち続ける
     else if (ar) startOne(G.keys[1]);
     else endOp();
@@ -1696,7 +1825,7 @@ function recordLines(reason) {
   return [
     VERSION + '／経過 ' + Math.floor(R.elapsed) + '秒／描画 ' + R.fps + '回/秒',
     'モデル: ' + M.name + '（三角形 ' + M.tris + '、中心 ' + R.centroidMethod + '）',
-    '手: 左 ' + HANDS.left.n + '関節／右 ' + HANDS.right.n + '関節',
+    '手: 左 ' + HANDS.left.n + '関節／右 ' + HANDS.right.n + '関節／手の大きさ（人差し指と小指の付け根の間隔）cm: 左 ' + (HANDS.left.sizeW ? (HANDS.left.sizeW * 100).toFixed(1) : '-') + '、右 ' + (HANDS.right.sizeW ? (HANDS.right.sizeW * 100).toFixed(1) : '-'),
     '操作の方式: ' + manipName + '／形: ' + S.defs.map((d) => d.name + '（' + defSummary(d) + '）').join('、'),
     '割り当て: ' + S.assign.map((a, i) => (i + 1) + '.' + assignText(a)).join('　'),
     '親指との間隔cm: 左 ' + fdText(HANDS.left) + '／右 ' + fdText(HANDS.right),
@@ -1954,14 +2083,14 @@ showPrevRecord();
 
 // 実機なしの検査用
 window.__vv = {
-  THREE, S, DEFAULTS, DEFAULT_DEFS, DEFAULT_ASSIGN, R, M, G, UI, LOG, PAGES, PAGE_TITLES, HANDS, JOINTS, JI, BONES, TIP,
+  THREE, S, DEFAULTS, DEFAULT_DEFS, DEFAULT_ASSIGN, R, M, G, UI, LOG, PAGES, PAGE_TITLES, HANDS, JOINTS, JI, TIP, handShape, writeCone, writeThickTri,
   zoneOf, dirFromHead, palmNormal, palmFrame, defById, defUsable, defSummary, makeDefState, stepDefState, makeSeq, stepSeq, needFor, assignProblems,
   handAllowed, nearModel, distSqPointTri, buildSurface, surfaceWithin, surfaceNear, beginHold, updateHold, beginTwo, updateTwo,
   computeCentroid, worldC, rotateAbout, scaleAbout, scaleRotation, twistAngle, beginGrab, updateGrab,
   processFrame, pageRows, uiDraw, uiHit, uiPointerDown, uiRelease, panelPx, knobNear, openPanel, closePanel, togglePanel, endOp,
   setModel, makeSampleModel, placeModel, resetSettings, saveSettings, loadSettings, recordLines, batteryText, assignText, gestureText,
   logSet, logClear, logExport, syncPageControls,
-  occSpheres, occBones, panel, handle, knobs, modelRoot, scene, renderer, camera
+  occSpheres, occHull, occMat, panel, handle, knobs, modelRoot, scene, renderer, camera
 };
 </script>
 </body>
