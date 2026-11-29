@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRビューア（本体 第1回）</title>
+<title>VRビューア（本体 第2版）</title>
 <style>
   body { font-family: sans-serif; background: #111; color: #eee; margin: 18px; font-size: 18px; line-height: 1.6; }
   h1 { font-size: 24px; margin: 0 0 8px; }
@@ -13,7 +13,7 @@
   input[type=range] { width: 320px; vertical-align: middle; }
   label { display: block; margin: 6px 0; }
   pre { background: #000; padding: 12px; white-space: pre-wrap; word-break: break-all; font-size: 16px; margin: 4px 0; }
-  ol { margin: 4px 0; }
+  ol, ul { margin: 4px 0; }
   .note { color: #bbb; font-size: 16px; }
 </style>
 <script>
@@ -33,7 +33,7 @@
 </script>
 </head>
 <body>
-<h1>VRビューア（本体 第1回）</h1>
+<h1>VRビューア（本体 第2版）</h1>
 <p class="note">このページの操作は、ヘッドセットをかぶって、ヘッドセットのブラウザでこのページを開いたときに行います。PCでは、このページが表示されるところまでを確かめます。</p>
 
 <h2>1. モデルを選ぶ</h2>
@@ -46,20 +46,21 @@
 <ol>
   <li>コントローラーを机に置いて手を離します。</li>
   <li>下の「開始A」か「開始B」を、手でつまんで押します。許可を求める表示が出たら、許可します。</li>
-  <li>終わるときは、メニューの板の「表示」のページにある「VR表示を終了」を指先で押します。板が出せないときは、両手を近づけて（15cm以内）、両手とも3秒つまんだままにします。それも効かないときは、右コントローラーのMetaボタンを押して終了します。</li>
+  <li>終わるときは、メニューの板の「表示」のページにある「VR表示を終了」を指先で押します。板が出せないときは、両手を近づけて（15cm以内）、両手とも親指と人差し指を3秒つまんだままにします。それも効かないときは、右コントローラーのMetaボタンを押して終了します。</li>
 </ol>
 <button id="btnA">開始A（現実の物がモデルを隠す）</button>
 <button id="btnB">開始B（手の形の窓だけ）</button>
 <p class="note">開始A：ヘッドセットの奥行き計測を使い、モデルより手前にある現実の物（手、腕、机など）がモデルを隠します。開始B：追跡した手の形の部分だけ、手が見えます。</p>
 <label><input type="checkbox" id="openAtStart"> 開始したとき、メニューの板を最初から出しておく（左ななめ前に出ます）</label>
 
-<h2>VR表示の中での操作（第1回でできること）</h2>
+<h2>VR表示の中での操作（第2版。指の形と左右は、板の「定義」「割り当て」で変えられます）</h2>
 <ul>
-  <li>モデルを回す・引き寄せる：左手の親指と人差し指で、モデルの中心（橙色の印）から3cmより離れた場所をつまみ、つまんだまま手を動かします。</li>
-  <li>モデルを運ぶ：橙色の印から3cm以内をつまみ、つまんだまま手を動かします。</li>
-  <li>拡大・縮小：左手でつまんだまま、右手もつまみ、両手の間隔を広げる・狭める。</li>
-  <li>メニューの板を出す：視界の左下で、2回続けてつまみます（どちらの手でもよい）。板は、そのとき顔が向いている方向の50cm先に出ます。</li>
-  <li>板の操作：人差し指の先で、板に触れます。</li>
+  <li>モデルを掴む：親指の先に、中指と薬指の先を付けます。人差し指は伸ばして、親指から5cm以上離します。この形を、モデルのそば（モデルを囲む箱から3cm以内）で作ると、掴めます。左右どちらの手でも同じです。</li>
+  <li>掴んだまま手を動かす・回すと、モデルが手と同じだけ動き、回ります。指を開くと、放します。</li>
+  <li>両手：片方の手で掴んでいるときに、もう片方の手も同じ形にすると、両手で移動・回転・拡大縮小ができます。どちらの手が先でも構いません。もう片方の手は、モデルから離れていても構いません。</li>
+  <li>メニューの板を出す：視界の左下で、親指と人差し指を2回続けてつまみます。板は、そのとき顔が向いている方向の50cm先に出ます。</li>
+  <li>板のボタン：人差し指の先で触れます（親指は人差し指から離しておきます）。</li>
+  <li>板のスライダー：白い突起を、親指と人差し指でつまみます。突起が橙色になったら、つまんだまま左右に動かし、指を開いて決定します。</li>
 </ul>
 
 <h2>3. 板を出す領域（板を出せなくなったときは、ここで直せます）</h2>
@@ -83,31 +84,43 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.__loaded = true;
 
-const VERSION = '本体 第1回';
-const STORE_KEY = 'vrviewer_settings_v1';
+const VERSION = '本体 第2版';
+const STORE_KEY = 'vrviewer_settings_v2';
 const RECORD_KEY = 'vrviewer_last';
 
 // =====================================================================
 // 設定（数値はすべて板で調整できる。長さはcm、角度は度、時間は秒）
 // =====================================================================
 const DEFAULTS = {
+  // 操作
+  manip: 0,             // 0：掴む（手に付いてくる）／1：シリンダー／2：手の向き／3：混合
+  grabWhere: 1,         // 0：どこでも掴める／1：モデルの近くだけ
+  grabMargin: 3.0,      // 「近く」とみなす余白（モデルを囲む箱からの距離）
+  twoHand: true,        // 両手で移動・回転・拡大縮小
+  twoTwist: true,       // 両手を結ぶ線のまわりの回転を、手の甲のひねりから取る
+  smooth: 0.5,          // 手の甲の向きのならし
+  // シリンダー（方式 1〜3 のときだけ使う）
+  play: 0, carryRadius: 3.0, twistGain: 1.0, showMarks: true,
+  // 割り当て（定義の番号と、使う手）
+  grabDef: 4, grabHand: 'both',
+  panelDef: 1, panelHand: 'both', panelCount: 2,
+  uiDef: 1,
+  // 定義 1〜4。指の状態は、0：問わない／1：親指に接触／2：親指から離す
+  d1_i: 1, d1_m: 0, d1_r: 0, d1_p: 0, d1_on: 1.2, d1_off: 1.8, d1_far: 5.0, d1_palm: true,
+  d2_i: 1, d2_m: 1, d2_r: 0, d2_p: 0, d2_on: 1.5, d2_off: 2.5, d2_far: 5.0, d2_palm: true,
+  d3_i: 0, d3_m: 0, d3_r: 1, d3_p: 0, d3_on: 1.5, d3_off: 2.5, d3_far: 5.0, d3_palm: false,
+  d4_i: 2, d4_m: 1, d4_r: 1, d4_p: 0, d4_on: 1.5, d4_off: 2.5, d4_far: 5.0, d4_palm: false,
   // 回数の判定
-  tapMethod: 'rel',     // 'rel'：間隔の変化 ／ 'abs'：間隔の値 ／ 'sys'：Quest本体の判定
+  tapMethod: 'rel',     // 'rel'：間隔の変化／'abs'：間隔の値（定義の値を使う）／'sys'：Quest本体の判定
   relOn: 1.5, relDrop: 0.4, relRise: 0.5,
-  tapOn: 1.5, tapOff: 2.5,
   holdTime: 0.40, gapTime: 0.45,
-  // つまんだまま動かす操作
-  dragOn: 2.0, dragOff: 4.0,
   // 板を出す領域
   panelSide: 'left', panelEdge: 35, bandWidth: 10, zoneTop: 5,
   palmDeg: 60,
-  // モデルの操作
-  modelHand: 'left',
-  rotMode: 1,           // 1：シリンダーのみ ／ 2：手の向きのみ ／ 3：混合
-  play: 0, carryRadius: 3.0, twistGain: 1.0, smooth: 0.5,
-  showMarks: true,
   // 表示
   panelClear: 10,       // 板の透け具合（%）
+  sliderPlay: 0.3,      // スライダーの遊び（cm）
+  sliderBack: 0.10,     // 離したときに、何秒前の値で確定するか
   handWindow: true, windowScale: 1.3,
   fitSize: 30,          // 最初の大きさ（cm）
   openAtStart: true
@@ -129,13 +142,26 @@ loadSettings();
 
 // 保存しない、その場かぎりの状態
 const R = {
-  moveC: false,
+  moveC: false, editDef: 1,
   fps: 0, frames: 0, tFps: 0, tSave: 0, tUi: 0,
   t0: -1, elapsed: 0, bothSince: -1,
   visibility: '-', endReason: '', features: '-', depth: false,
   errStage: '', errMsg: '', errCount: 0,
   centroidMethod: '-'
 };
+
+// 電池の残量（ブラウザが対応している場合だけ取れる）
+let battery = null;
+let batteryState = (typeof navigator.getBattery === 'function') ? '取得中' : 'このブラウザには、残量を読む機能がありません';
+if (typeof navigator.getBattery === 'function') {
+  try {
+    navigator.getBattery().then((b) => { battery = b; batteryState = 'ok'; }).catch((e) => { batteryState = '取得に失敗（' + (e && e.name ? e.name : e) + '）'; });
+  } catch (e) { batteryState = '取得に失敗（' + (e && e.name ? e.name : e) + '）'; }
+}
+function batteryText() {
+  if (!battery) return '電池: ' + batteryState;
+  return '電池 ' + Math.round(battery.level * 100) + '%' + (battery.charging ? '（充電中）' : '');
+}
 
 // =====================================================================
 // 画面（平面のページ）への表示
@@ -229,18 +255,121 @@ function palmNormal(W, I, P, side) {
   const n = (side === 'right') ? a.cross(b) : b.cross(a);
   return n.normalize();
 }
-// つまんでいる手の向き（つまんだ点・親指の付け根・人差し指の付け根の3点が作る三角形の向き）
-function handFrame(P, T, I) {
-  const x = I.clone().sub(T);
-  if (x.lengthSq() < 1e-8) return null;
+
+// 手の甲の位置と向き（手首・人差し指の付け根・小指の付け根。互いにほとんど動かない3点から求める）
+function palmFrame(W, I, K) {
+  const x = I.clone().sub(K);
+  const y0 = I.clone().add(K).multiplyScalar(0.5).sub(W);
+  if (x.lengthSq() < 1e-8 || y0.lengthSq() < 1e-8) return null;
   x.normalize();
-  const mid = T.clone().add(I).multiplyScalar(0.5);
-  const v = P.clone().sub(mid);
-  const z = x.clone().cross(v);
+  const z = x.clone().cross(y0);
   if (z.lengthSq() < 1e-10) return null;
   z.normalize();
   const y = z.clone().cross(x);
-  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  return {
+    pos: W.clone().add(I).add(K).multiplyScalar(1 / 3),
+    quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z))
+  };
+}
+
+// --- ジェスチャーの定義（指の組み合わせ） ---
+// 指は 0：人差し指、1：中指、2：薬指、3：小指。状態は 0：問わない／1：親指に接触／2：親指から離す
+const FNAME = ['人', '中', '薬', '小'];
+function defCfg(i) {
+  const p = 'd' + i + '_';
+  const on = cm(S[p + 'on']);
+  return {
+    st: [S[p + 'i'], S[p + 'm'], S[p + 'r'], S[p + 'p']],
+    on, off: Math.max(cm(S[p + 'off']), on + 0.0005), far: cm(S[p + 'far']), palm: !!S[p + 'palm']
+  };
+}
+function defName(i) {
+  const c = defCfg(i);
+  const touch = [], far = [];
+  for (let k = 0; k < 4; k++) { if (c.st[k] === 1) touch.push(FNAME[k]); else if (c.st[k] === 2) far.push(FNAME[k]); }
+  if (!touch.length) return '接触の指なし';
+  return '親+' + touch.join('+') + (far.length ? '(' + far.join('・') + 'を離す)' : '');
+}
+function makeDefState() { return { on: false, d: NaN, P: null, far: false, rise: false, startT: 0 }; }
+// 1コマ分の判定。thumb：親指の先（なければ null）、tips：4本の指先、fd：親指の先と各指先の間隔
+//  成立：接触の指がすべて on 以下、かつ「離す」指がすべて far 以上
+//  解除：接触の指のどれかが off 以上（「離す」指は、成立の瞬間だけ見る）
+function stepDef(st, c, thumb, tips, fd, t) {
+  let d = -Infinity, n = 0, ok = !!thumb;
+  const P = new THREE.Vector3();
+  for (let k = 0; k < 4 && ok; k++) {
+    if (c.st[k] !== 1) continue;
+    if (!Number.isFinite(fd[k])) ok = false;
+    else { if (fd[k] > d) d = fd[k]; P.add(tips[k]); n++; }
+  }
+  const was = st.on;
+  if (!ok || n === 0) { st.on = false; st.d = NaN; st.P = null; st.far = false; st.rise = false; return st; }
+  P.multiplyScalar(1 / n).add(thumb).multiplyScalar(0.5);   // 親指の先と、接触する指先の平均との中点
+  let far = true;
+  for (let k = 0; k < 4; k++) if (c.st[k] === 2 && !(fd[k] >= c.far)) far = false;
+  st.on = was ? !(d >= c.off) : (d <= c.on && far);
+  st.d = d; st.P = P; st.far = far;
+  st.rise = st.on && !was;
+  if (st.rise) st.startT = t;
+  return st;
+}
+function handAllowed(sel, side) { return sel === 'both' || sel === side; }
+
+// 点 p が、モデルを囲む箱（余白つき）の中にあるか
+function nearModel(m, box, p, margin) {
+  if (!box || box.isEmpty()) return true;
+  const l = p.clone().sub(m.pos).applyQuaternion(m.quat.clone().invert()).multiplyScalar(1 / m.scale);
+  const e = margin / m.scale;
+  return l.x >= box.min.x - e && l.x <= box.max.x + e &&
+         l.y >= box.min.y - e && l.y <= box.max.y + e &&
+         l.z >= box.min.z - e && l.z <= box.max.z + e;
+}
+
+// --- 掴む方式：掴んだ瞬間の、手の甲に対するモデルの位置と向きを保つ ---
+function beginHold(m, hp, hq) {
+  const inv = hq.clone().invert();
+  return { offP: m.pos.clone().sub(hp).applyQuaternion(inv), offQ: inv.clone().multiply(m.quat) };
+}
+function updateHold(g, m, hp, hq) {
+  m.quat.copy(hq).multiply(g.offQ).normalize();
+  m.pos.copy(g.offP).applyQuaternion(hq).add(hp);
+}
+
+// --- 両手の操作：両手の中点・両手を結ぶ線の向き・両手の間隔に対する、モデルの関係を保つ ---
+function beginTwo(A, B, qa, qb) {
+  const v = B.clone().sub(A);
+  const dist = v.length();
+  return {
+    mid: A.clone().add(B).multiplyScalar(0.5), dist,
+    dir: dist > 1e-6 ? v.multiplyScalar(1 / dist) : new THREE.Vector3(1, 0, 0),
+    qa: qa ? qa.clone() : null, qb: qb ? qb.clone() : null
+  };
+}
+// cfg = { twist, minScale, maxScale }
+function updateTwo(tw, m, A, B, qa, qb, cfg) {
+  const mid = A.clone().add(B).multiplyScalar(0.5);
+  const v = B.clone().sub(A);
+  const dist = v.length();
+  if (dist > 0.01 && tw.dist > 0.01) {
+    const dir = v.multiplyScalar(1 / dist);
+    // 拡大・縮小（間隔の比）
+    let want = m.scale * dist / tw.dist;
+    want = Math.min(cfg.maxScale, Math.max(cfg.minScale, want));
+    scaleAbout(m, want / m.scale, tw.mid);
+    // 線の向きの変化
+    rotateAbout(m, new THREE.Quaternion().setFromUnitVectors(tw.dir, dir), tw.mid);
+    // 線のまわりの回転（両手の甲のひねりの平均）
+    if (cfg.twist && qa && qb && tw.qa && tw.qb) {
+      const a1 = twistAngle(qa.clone().multiply(tw.qa.clone().invert()), dir);
+      const a2 = twistAngle(qb.clone().multiply(tw.qb.clone().invert()), dir);
+      rotateAbout(m, new THREE.Quaternion().setFromAxisAngle(dir, (a1 + a2) / 2), tw.mid);
+    }
+    tw.dir = dir; tw.dist = dist;
+  }
+  // 移動（中点の動き）
+  m.pos.add(mid.clone().sub(tw.mid));
+  tw.mid = mid;
+  tw.qa = qa ? qa.clone() : null; tw.qb = qb ? qb.clone() : null;
 }
 
 // --- 体積重心 ---
@@ -274,7 +403,7 @@ function computeCentroid(obj, baseInverse) {
   });
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
-  if (tris === 0) return { c: center, method: '箱の中心', tris: 0, maxDim: 1 };
+  if (tris === 0) return { c: center, method: '箱の中心', tris: 0, maxDim: 1, box: null };
   box.getSize(size); box.getCenter(center);
   const maxDim = Math.max(size.x, size.y, size.z) || 1;
   const boxVol = Math.max(size.x * size.y * size.z, 1e-18);
@@ -284,7 +413,7 @@ function computeCentroid(obj, baseInverse) {
     const grown = box.clone().expandByScalar(maxDim * 0.01);
     if (grown.containsPoint(cc)) { cOut = cc; method = '体積重心'; }
   }
-  return { c: cOut, method, tris, maxDim };
+  return { c: cOut, method, tris, maxDim, box: box.clone() };
 }
 
 // --- モデルの位置・向き・大きさの計算 ---
@@ -390,7 +519,7 @@ scene.add(modelRoot);
 let modelInner = null;
 const M = {
   pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1,
-  cLocal: new THREE.Vector3(), centroid: new THREE.Vector3(), size: 1, placed: false, name: '', tris: 0
+  cLocal: new THREE.Vector3(), centroid: new THREE.Vector3(), size: 1, placed: false, name: '', tris: 0, box: null
 };
 function applyModel() {
   modelRoot.position.copy(M.pos);
@@ -415,7 +544,7 @@ function setModel(obj, name) {
   modelRoot.updateMatrixWorld(true);
   const res = computeCentroid(obj, modelRoot.matrixWorld.clone().invert());
   M.centroid.copy(res.c); M.cLocal.copy(res.c);
-  M.size = res.maxDim; M.placed = false; M.name = name; M.tris = res.tris;
+  M.size = res.maxDim; M.placed = false; M.name = name; M.tris = res.tris; M.box = res.box;
   R.centroidMethod = res.method;
   M.pos.set(0, 0, 0); M.quat.identity(); M.scale = 1;
   $('modelInfo').textContent =
@@ -501,16 +630,20 @@ const BONES = [];
 
 function makeHand(side) {
   return {
-    side, P: JOINTS.map(() => new THREE.Vector3()), Rad: new Float32Array(25), V: new Array(25).fill(false),
-    n: 0, dist: NaN, mid: null, handQ: null, handQs: null,
+    side, P: JOINTS.map(() => new THREE.Vector3()), Rad: new Float32Array(25), V: new Array(25).fill(false), n: 0,
+    // 指先（親・人・中・薬・小）と、親指の先から各指先までの間隔
+    tips: [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), tipV: new Array(5).fill(false), fd: new Array(4).fill(NaN),
+    mid: null, palmPos: null, palmQ: null,
     palmToFace: false, left: 0, down: 0, zone: '-',
-    // 動かす操作
-    drag: false, dragOK: false, dragStartT: 0,
+    // 4つの定義の状態（番号 1〜4）
+    defs: [null, makeDefState(), makeDefState(), makeDefState(), makeDefState()],
+    // 掴む
+    gElig: false, gNear: false, gActive: false, gCanHold: false,
     // 回数
-    rel: makeRel(), absContact: false, sysContact: false, tap: makeTapCounter(), prevTapContact: false,
+    rel: makeRel(), sysContact: false, tap: makeTapCounter(), prevTapContact: false,
     zoneFirst: '-', last: 'まだなし', segs: [], segCur: null,
     // 板
-    nearPanel: false, uiDown: false, uiZ: 1
+    nearPanel: false, uiDown: false, uiHover: -1
   };
 }
 const HANDS = { left: makeHand('left'), right: makeHand('right') };
@@ -560,8 +693,8 @@ function updateOccluders() {
 // メニューの板
 // =====================================================================
 const UI = {
-  CW: 1040, CH: 880, W: 0.52, H: 0.44, TAB_H: 72, ROW: 78,
-  page: 0, regions: [], capture: null, captureBy: '', visible: false, dirty: true
+  CW: 1040, CH: 880, W: 0.52, H: 0.44, TAB_H: 72, ROW: 70, MAXROWS: 11,
+  page: 0, regions: [], sliders: [], capture: null, visible: false, dirty: true
 };
 const uiCanvas = document.createElement('canvas');
 uiCanvas.width = UI.CW; uiCanvas.height = UI.CH;
@@ -583,6 +716,14 @@ for (const side of ['left', 'right']) {
   m.renderOrder = 5; m.visible = false; panel.add(m);
   cursors[side] = m;
 }
+// スライダーの突起（板から1.6cm出た円柱）。白：通常、黄：つまめる位置に手がある、橙：つまんでいる
+const knobGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.016, 20);
+knobGeo.rotateX(Math.PI / 2);
+const knobs = [];
+for (let i = 0; i < UI.MAXROWS; i++) {
+  const k = new THREE.Mesh(knobGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  k.visible = false; panel.add(k); knobs.push(k);
+}
 
 const fmt = (v, digits) => Number(v).toFixed(digits);
 function segText(h) {
@@ -595,48 +736,87 @@ function segText(h) {
 }
 function handDirText(h, name) {
   if (h.n === 0) return name + ': 見えていない';
-  return name + ': 左へ ' + fmt(h.left, 0) + '度／下へ ' + fmt(h.down, 0) + '度／領域 ' + h.zone;
-}
-function handDistText(h, name) {
-  return name + ' 指先の間隔 ' + (Number.isFinite(h.dist) ? fmt(h.dist * 100, 1) + 'cm' : '--') +
+  return name + ': 左へ ' + fmt(h.left, 0) + '度／下へ ' + fmt(h.down, 0) + '度／領域 ' + h.zone +
     '／手のひらが顔向き ' + (h.palmToFace ? 'はい' : 'いいえ');
 }
-// 板のページと項目。key は保存する設定、get/set はその場かぎりの状態
+function fdText(h) {
+  if (h.n === 0) return '見えていない';
+  return FNAME.map((nm, k) => nm + (Number.isFinite(h.fd[k]) ? fmt(h.fd[k] * 100, 1) : '--')).join(' ');
+}
+function defOnText(h) {
+  if (h.n === 0) return '見えていない';
+  return [1, 2, 3, 4].map((i) => i + (h.defs[i].on ? '○' : '×')).join(' ');
+}
+function modeText() {
+  const nm = { left: '左', right: '右' };
+  if (G.mode === 'one') return '片手（' + nm[G.h] + '）';
+  if (G.mode === 'two') return '両手';
+  if (G.mode === 'moveC') return '中心Cの移動（' + nm[G.h] + '）';
+  return 'なし';
+}
+// 板のページと項目。key（または keyFn）は保存する設定、get/set はその場かぎりの状態
 const RESET_ROW = { t: 'buttons', items: [['このページを初期値に戻す', 'resetPage']] };
+const DEF_OPTS = [[1, '1'], [2, '2'], [3, '3'], [4, '4']];
+const HAND_OPTS = [['left', '左'], ['right', '右'], ['both', '両方']];
+const FINGER_OPTS = [[1, '接触'], [2, '離す'], [0, '問わない']];
+const dk = (suffix) => () => 'd' + R.editDef + '_' + suffix;
 const PAGES = [
   { title: '操作', rows: [
-    { t: 'choice', key: 'rotMode', label: '回転の方式', opts: [[1, 'シリンダー'], [2, '手の向き'], [3, '混合']] },
-    { t: 'choice', key: 'modelHand', label: 'モデルを動かす手', opts: [['left', '左手'], ['right', '右手']] },
+    { t: 'choice', key: 'manip', label: '操作の方式', opts: [[0, '掴む'], [1, 'シリンダー'], [2, '手の向き'], [3, '混合']] },
+    { t: 'choice', key: 'grabWhere', label: '掴める場所（掴む方式）', opts: [[0, 'どこでも'], [1, 'モデルの近く']] },
+    { t: 'slider', key: 'grabMargin', label: '近くとみなす余白', min: 0, max: 20, step: 0.5, unit: 'cm', digits: 1 },
+    { t: 'toggle', key: 'twoHand', label: '両手で移動・回転・拡大' },
+    { t: 'toggle', key: 'twoTwist', label: '両手のひねりを反映' },
+    { t: 'slider', key: 'smooth', label: '手の甲の向きのならし', min: 0, max: 0.95, step: 0.05, unit: '', digits: 2 },
+    { t: 'text', get: () => 'いまの操作: ' + modeText() },
+    { t: 'buttons', items: [['モデルを最初の位置に戻す', 'resetModel']] },
+    RESET_ROW
+  ] },
+  { title: 'シリンダー', rows: [
+    { t: 'text', get: () => '操作の方式が シリンダー・手の向き・混合 のときに使う設定' },
     { t: 'slider', key: 'play', label: '遊び', min: 0, max: 5, step: 0.1, unit: 'cm', digits: 1 },
     { t: 'slider', key: 'carryRadius', label: '移動のみになる半径', min: 1, max: 8, step: 0.1, unit: 'cm', digits: 1 },
     { t: 'slider', key: 'twistGain', label: '手の回転の倍率', min: 0.5, max: 4, step: 0.1, unit: '倍', digits: 1 },
-    { t: 'slider', key: 'smooth', label: '手の向きのならし', min: 0, max: 0.9, step: 0.05, unit: '', digits: 2 },
     { t: 'toggle', key: 'showMarks', label: 'CとTの目印' },
     { t: 'toggle', label: '中心Cを動かす', get: () => R.moveC, set: (v) => { R.moveC = v; } },
-    { t: 'buttons', items: [['Cを体積重心に戻す', 'resetC'], ['モデルを最初の位置に戻す', 'resetModel']] },
+    { t: 'buttons', items: [['Cを体積重心に戻す', 'resetC']] },
+    RESET_ROW
+  ] },
+  { title: '割り当て', rows: [
+    { t: 'text', get: () => [1, 2, 3, 4].map((i) => i + ':' + defName(i)).join('　') },
+    { t: 'choice', key: 'grabDef', label: '掴む：定義', opts: DEF_OPTS },
+    { t: 'choice', key: 'grabHand', label: '掴む：手', opts: HAND_OPTS },
+    { t: 'choice', key: 'panelDef', label: '板を出す：定義', opts: DEF_OPTS },
+    { t: 'choice', key: 'panelHand', label: '板を出す：手', opts: HAND_OPTS },
+    { t: 'choice', key: 'panelCount', label: '板を出す：回数', opts: [[2, '2回'], [3, '3回']] },
+    { t: 'choice', key: 'uiDef', label: 'スライダーをつまむ：定義', opts: DEF_OPTS },
+    { t: 'text', get: () => '成立している定義　左 ' + defOnText(HANDS.left) + '／右 ' + defOnText(HANDS.right) },
+    RESET_ROW
+  ] },
+  { title: '定義', rows: [
+    { t: 'choice', label: '編集する定義', opts: DEF_OPTS, get: () => R.editDef, set: (v) => { R.editDef = v; } },
+    { t: 'choice', keyFn: dk('i'), label: '人差し指', opts: FINGER_OPTS },
+    { t: 'choice', keyFn: dk('m'), label: '中指', opts: FINGER_OPTS },
+    { t: 'choice', keyFn: dk('r'), label: '薬指', opts: FINGER_OPTS },
+    { t: 'choice', keyFn: dk('p'), label: '小指', opts: FINGER_OPTS },
+    { t: 'slider', keyFn: dk('on'), label: '接触とみなす間隔', min: 0.3, max: 4, step: 0.1, unit: 'cm', digits: 1 },
+    { t: 'slider', keyFn: dk('off'), label: '離れたとみなす間隔', min: 0.5, max: 6, step: 0.1, unit: 'cm', digits: 1 },
+    { t: 'slider', keyFn: dk('far'), label: '「離す」指の最小距離', min: 2, max: 10, step: 0.5, unit: 'cm', digits: 1 },
+    { t: 'toggle', keyFn: dk('palm'), label: '手のひらが顔向きなら無視' },
+    { t: 'text', get: () => '親指との間隔cm　左 ' + fdText(HANDS.left) + '／右 ' + fdText(HANDS.right) },
     RESET_ROW
   ] },
   { title: '回数', rows: [
-    { t: 'choice', key: 'tapMethod', label: '回数の判定', opts: [['rel', '間隔の変化'], ['abs', '間隔の値'], ['sys', 'Quest本体']] },
-    { t: 'slider', key: 'relOn', label: '変化：接触の上限', min: 0.5, max: 3, step: 0.1, unit: 'cm', digits: 1 },
+    { t: 'choice', key: 'tapMethod', label: '回数の判定', opts: [['rel', '間隔の変化'], ['abs', '定義の値'], ['sys', 'Quest本体']] },
+    { t: 'slider', key: 'relOn', label: '変化：接触の上限', min: 0.5, max: 4, step: 0.1, unit: 'cm', digits: 1 },
     { t: 'slider', key: 'relDrop', label: '変化：縮みの量', min: 0.1, max: 1.0, step: 0.05, unit: 'cm', digits: 2 },
     { t: 'slider', key: 'relRise', label: '変化：開きの量', min: 0.1, max: 1.5, step: 0.05, unit: 'cm', digits: 2 },
-    { t: 'slider', key: 'tapOn', label: '値：接触', min: 0.5, max: 3, step: 0.1, unit: 'cm', digits: 1 },
-    { t: 'slider', key: 'tapOff', label: '値：分離', min: 1, max: 5, step: 0.1, unit: 'cm', digits: 1 },
     { t: 'slider', key: 'holdTime', label: '保ったとみなす時間', min: 0.2, max: 1.0, step: 0.05, unit: '秒', digits: 2 },
     { t: 'slider', key: 'gapTime', label: '連続とみなす間', min: 0.2, max: 1.0, step: 0.05, unit: '秒', digits: 2 },
     { t: 'text', get: () => '直前の判定　左 ' + HANDS.left.last + '／右 ' + HANDS.right.last },
-    RESET_ROW
-  ] },
-  { title: 'つまみ', rows: [
-    { t: 'slider', key: 'dragOn', label: '動かす操作：始まり', min: 1, max: 3, step: 0.1, unit: 'cm', digits: 1 },
-    { t: 'slider', key: 'dragOff', label: '動かす操作：終わり', min: 2, max: 6, step: 0.1, unit: 'cm', digits: 1 },
-    { t: 'slider', key: 'palmDeg', label: '顔向きとみなす角度', min: 30, max: 80, step: 1, unit: '度', digits: 0 },
-    { t: 'text', get: () => handDistText(HANDS.left, '左手') },
-    { t: 'text', get: () => handDistText(HANDS.right, '右手') },
     { t: 'text', get: () => '左の動き ' + segText(HANDS.left) },
     { t: 'text', get: () => '右の動き ' + segText(HANDS.right) },
-    { t: 'text', get: () => '（接＝接触の秒数、間＝離れた秒数、( )内＝そのときの間隔cm）' },
+    { t: 'text', get: () => '「板を出す」の定義で数える。接＝接触の秒数、間＝離れた秒数、( )＝間隔cm' },
     RESET_ROW
   ] },
   { title: '領域', rows: [
@@ -644,35 +824,49 @@ const PAGES = [
     { t: 'slider', key: 'panelEdge', label: '端からの境目', min: 10, max: 60, step: 1, unit: '度', digits: 0 },
     { t: 'slider', key: 'bandWidth', label: '何も起きない帯の幅', min: 0, max: 30, step: 1, unit: '度', digits: 0 },
     { t: 'slider', key: 'zoneTop', label: '上の境目（下へ）', min: -20, max: 45, step: 1, unit: '度', digits: 0 },
+    { t: 'slider', key: 'palmDeg', label: '顔向きとみなす角度', min: 30, max: 80, step: 1, unit: '度', digits: 0 },
     { t: 'text', get: () => handDirText(HANDS.left, '左手') },
     { t: 'text', get: () => handDirText(HANDS.right, '右手') },
-    { t: 'text', get: () => '板を出す：「板」の領域で2回つまむ（どちらの手でもよい）' },
     RESET_ROW
   ] },
   { title: '表示', rows: [
     { t: 'slider', key: 'panelClear', label: '板の透け具合', min: 0, max: 85, step: 5, unit: '%', digits: 0 },
+    { t: 'slider', key: 'sliderPlay', label: 'スライダーの遊び', min: 0, max: 1.5, step: 0.1, unit: 'cm', digits: 1 },
+    { t: 'slider', key: 'sliderBack', label: '離す何秒前の値で決定', min: 0, max: 0.3, step: 0.01, unit: '秒', digits: 2 },
     { t: 'toggle', key: 'handWindow', label: '手の形の窓' },
-    { t: 'slider', key: 'windowScale', label: '窓の大きさ', min: 1.0, max: 2.0, step: 0.05, unit: '倍', digits: 2 },
+    { t: 'slider', key: 'windowScale', label: '窓の大きさ', min: 0.5, max: 2.0, step: 0.05, unit: '倍', digits: 2 },
     { t: 'slider', key: 'fitSize', label: '最初の大きさ', min: 10, max: 100, step: 5, unit: 'cm', digits: 0 },
     { t: 'toggle', key: 'openAtStart', label: '開始時に板を出す' },
-    { t: 'text', get: () => VERSION + '／描画 ' + R.fps + '回/秒／経過 ' + Math.floor(R.elapsed) + '秒' },
     { t: 'text', get: () => (R.errCount ? 'エラー（' + R.errCount + '回）[' + R.errStage + '] ' + R.errMsg : 'エラー: なし') },
     { t: 'buttons', items: [['VR表示を終了', 'exit']] },
     RESET_ROW
   ] }
 ];
 
-function getVal(c) { return c.key ? S[c.key] : c.get(); }
+function keyOf(c) { return c.keyFn ? c.keyFn() : c.key; }
+function getVal(c) { const k = keyOf(c); return k ? S[k] : c.get(); }
+// 定義の「接触」と「離れた」の値が逆転しないようにする（離れた ≥ 接触＋0.1cm）
+function fixDefPair(k) {
+  const m = /^d(\d)_(on|off)$/.exec(k || '');
+  if (!m) return;
+  const on = 'd' + m[1] + '_on', off = 'd' + m[1] + '_off';
+  if (S[off] < S[on] + 0.1) {
+    if (m[2] === 'on') S[off] = +(S[on] + 0.1).toFixed(1);
+    else S[on] = +Math.max(0.3, S[off] - 0.1).toFixed(1);
+    if (S[off] < S[on] + 0.1) S[off] = +(S[on] + 0.1).toFixed(1);
+  }
+}
 function setVal(c, v) {
-  if (c.key) { S[c.key] = v; saveSettings(); } else if (c.set) c.set(v);
+  const k = keyOf(c);
+  if (k) { S[k] = v; fixDefPair(k); saveSettings(); } else if (c.set) c.set(v);
   UI.dirty = true;
 }
 let pendingExit = false;
 function doAction(act) {
   if (act === 'resetC') { M.cLocal.copy(M.centroid); }
-  else if (act === 'resetModel') { if (haveHead) placeModel(headPos, headQuat); }
+  else if (act === 'resetModel') { if (haveHead) { placeModel(headPos, headQuat); G.mode = 'none'; } }
   else if (act === 'resetPage') {
-    for (const c of PAGES[UI.page].rows) if (c.key) S[c.key] = DEFAULTS[c.key];
+    for (const c of PAGES[UI.page].rows) { const k = keyOf(c); if (k) S[k] = DEFAULTS[k]; }
     saveSettings();
   }
   else if (act === 'exit') { pendingExit = true; }
@@ -687,22 +881,22 @@ function rrect(x, y, w, h, r) {
   uictx.lineTo(x, y + r); uictx.quadraticCurveTo(x, y, x + r, y);
   uictx.closePath();
 }
-// 板を描く。同時に、押せる範囲（regions）を作る
+// 板を描く。同時に、押せる範囲（regions）と、スライダーの突起の位置を作る
 function uiDraw() {
   const c = uictx, W = UI.CW, H = UI.CH;
-  UI.regions = [];
+  UI.regions = []; UI.sliders = [];
   c.clearRect(0, 0, W, H);
   c.fillStyle = 'rgb(22,24,30)'; rrect(0, 0, W, H, 24); c.fill();
   c.textBaseline = 'middle';
   // 見出し（ページの切り替え）と、板を消すボタン
-  const closeW = 110, tabW = (W - closeW - 16) / PAGES.length;
-  c.font = '30px sans-serif';
+  const closeW = 104, tabW = (W - closeW - 16) / PAGES.length;
+  c.font = '27px sans-serif';
   for (let i = 0; i < PAGES.length; i++) {
     const x = 8 + i * tabW, y = 8, w = tabW - 8, h = UI.TAB_H - 12;
     c.fillStyle = (i === UI.page) ? 'rgb(60,110,200)' : 'rgb(48,52,62)';
     rrect(x, y, w, h, 12); c.fill();
     c.fillStyle = '#fff'; c.textAlign = 'center';
-    c.fillText(PAGES[i].title, x + w / 2, y + h / 2 + 1);
+    c.fillText(PAGES[i].title, x + w / 2, y + h / 2 + 1, w - 10);
     UI.regions.push({ kind: 'tab', i, x, y, w, h });
   }
   {
@@ -716,10 +910,10 @@ function uiDraw() {
   const LX = 24, CX = 400, RX = W - 24;
   for (let r = 0; r < rows.length; r++) {
     const ctl = rows[r];
-    const y = UI.TAB_H + 6 + r * UI.ROW, h = UI.ROW - 10, cy = y + h / 2;
+    const y = UI.TAB_H + 4 + r * UI.ROW, h = UI.ROW - 8, cy = y + h / 2;
     c.textAlign = 'left'; c.font = '28px sans-serif'; c.fillStyle = '#e8e8e8';
     if (ctl.t === 'text') {
-      c.fillStyle = '#b8c4d8'; c.font = '26px sans-serif';
+      c.fillStyle = '#b8c4d8'; c.font = '25px sans-serif';
       c.fillText(ctl.get(), LX, cy, RX - LX);
       continue;
     }
@@ -752,23 +946,34 @@ function uiDraw() {
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(val ? 'オン' : 'オフ', CX + bw / 2, cy + 1);
       UI.regions.push({ kind: 'toggle', ctl, x: CX, y, w: bw, h });
     } else if (ctl.t === 'slider') {
-      // ［−］ つまみ ［＋］ 値
+      // ［−］ 突起つきの溝 ［＋］ 値
       const bw = 64, xm = CX, x0 = CX + bw + 36, x1 = RX - 130 - bw - 36, xp = RX - 130 - bw;
       const tpos = Math.min(1, Math.max(0, (val - ctl.min) / (ctl.max - ctl.min)));
+      const kx = x0 + (x1 - x0) * tpos;
       c.fillStyle = 'rgb(70,76,92)';
       rrect(xm, y, bw, h, 12); c.fill(); rrect(xp, y, bw, h, 12); c.fill();
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '36px sans-serif';
       c.fillText('−', xm + bw / 2, cy + 1); c.fillText('＋', xp + bw / 2, cy + 1);
       c.font = '28px sans-serif';
-      c.fillStyle = 'rgb(48,52,62)'; rrect(x0 - 12, cy - 10, x1 - x0 + 24, 20, 10); c.fill();
-      c.fillStyle = 'rgb(60,110,200)'; rrect(x0 - 12, cy - 10, (x1 - x0) * tpos + 12, 20, 10); c.fill();
-      c.beginPath(); c.arc(x0 + (x1 - x0) * tpos, cy, 18, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
+      c.fillStyle = 'rgb(48,52,62)'; rrect(x0 - 12, cy - 9, x1 - x0 + 24, 18, 9); c.fill();
+      c.fillStyle = 'rgb(60,110,200)'; rrect(x0 - 12, cy - 9, (x1 - x0) * tpos + 12, 18, 9); c.fill();
+      c.beginPath(); c.arc(kx, cy, 19, 0, Math.PI * 2); c.fillStyle = 'rgb(120,126,140)'; c.fill();
       c.fillStyle = '#fff'; c.textAlign = 'right';
       c.fillText(fmt(val, ctl.digits) + ctl.unit, RX, cy + 1);
       UI.regions.push({ kind: 'step', ctl, dir: -1, x: xm, y, w: bw, h });
       UI.regions.push({ kind: 'step', ctl, dir: +1, x: xp, y, w: bw, h });
-      UI.regions.push({ kind: 'slider', ctl, x: x0 - 24, y, w: x1 - x0 + 48, h, x0, x1 });
+      UI.sliders.push({ ctl, x0, x1, kx, ky: cy });
     }
+  }
+  // 下の帯：電池と描画の回数（どのページでも出る）
+  c.fillStyle = '#9fb0c8'; c.font = '23px sans-serif'; c.textAlign = 'left';
+  c.fillText(batteryText() + '　／　描画 ' + R.fps + '回/秒　／　' + VERSION, LX, H - 17, RX - LX);
+  // 突起を、溝の上の位置へ置く
+  for (let i = 0; i < knobs.length; i++) {
+    const s = UI.sliders[i];
+    if (!s) { knobs[i].visible = false; continue; }
+    knobs[i].visible = true;
+    knobs[i].position.set((s.kx / UI.CW - 0.5) * UI.W, (0.5 - s.ky / UI.CH) * UI.H, 0.008);
   }
   uiTex.needsUpdate = true;
   UI.dirty = false;
@@ -782,28 +987,89 @@ function snapValue(c, v) {
   v = Math.min(c.max, Math.max(c.min, v));
   return +v.toFixed(4);
 }
-function uiSliderSet(r, px) {
-  const c = r.ctl;
-  const t = Math.min(1, Math.max(0, (px - r.x0) / (r.x1 - r.x0)));
-  setVal(c, snapValue(c, c.min + t * (c.max - c.min)));
-}
+// 指先で触れたとき（ボタン類だけ。スライダーの溝は、触れても動かない）
 function uiPointerDown(side, px, py) {
   const r = uiHit(px, py);
   if (!r) return;
-  if (r.kind === 'tab') UI.page = r.i;
+  if (r.kind === 'tab') { UI.page = r.i; uiRelease(false); }
   else if (r.kind === 'close') closePanel();
   else if (r.kind === 'opt') setVal(r.ctl, r.val);
   else if (r.kind === 'toggle') setVal(r.ctl, !getVal(r.ctl));
   else if (r.kind === 'button') doAction(r.act);
   else if (r.kind === 'step') setVal(r.ctl, snapValue(r.ctl, getVal(r.ctl) + r.dir * r.ctl.step));
-  else if (r.kind === 'slider') { UI.capture = r; UI.captureBy = side; uiSliderSet(r, px); }
   UI.dirty = true;
 }
-function uiPointerMove(side, px) {
-  if (UI.capture && UI.captureBy === side) uiSliderSet(UI.capture, px);
+// 板の上の点（ワールド座標）を、板の絵の座標に直す
+const _pl = new THREE.Vector3();
+function panelPx(world) {
+  _pl.copy(world);
+  panel.worldToLocal(_pl);
+  return { px: (_pl.x / UI.W + 0.5) * UI.CW, py: (0.5 - _pl.y / UI.H) * UI.CH, z: _pl.z, lx: _pl.x, ly: _pl.y };
 }
-function uiPointerUp(side) {
-  if (UI.captureBy === side) { UI.capture = null; UI.captureBy = ''; }
+const PX_PER_CM = UI.CW / (UI.W * 100);   // 板の絵の、1cmあたりの画素数
+// つまんだ点に近い突起を探す（板の面内で2.5cm以内、板からの距離5cm以内）
+function knobNear(p) {
+  if (Math.abs(p.z) > 0.05) return -1;
+  let best = -1, bd = 2.5 * PX_PER_CM;
+  for (let i = 0; i < UI.sliders.length; i++) {
+    const s = UI.sliders[i];
+    const d = Math.hypot(p.px - s.kx, p.py - s.ky);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+// スライダーをつまむ操作（1コマごと、手ごとに呼ぶ）
+function uiPinchUpdate(h, t) {
+  const st = h.defs[S.uiDef];
+  h.uiHover = -1;
+  const cap = UI.capture;
+  if (cap && cap.side === h.side) {
+    if (!UI.visible || !st.on || !st.P) { uiRelease(true, t); return; }
+    const p = panelPx(st.P);
+    const play = S.sliderPlay * PX_PER_CM;
+    const f = p.px - cap.dx;                     // 指が指している位置
+    if (f > cap.kx + play) cap.kx = f - play;     // 遊びを超えた分だけ、突起が動く
+    else if (f < cap.kx - play) cap.kx = f + play;
+    const s = cap.s, c = s.ctl;
+    const tt = Math.min(1, Math.max(0, (cap.kx - s.x0) / (s.x1 - s.x0)));
+    const v = snapValue(c, c.min + tt * (c.max - c.min));
+    if (v !== getVal(c)) setVal(c, v);
+    cap.hist.push({ t, v });
+    while (cap.hist.length > 2 && cap.hist[1].t < t - 1) cap.hist.shift();
+    return;
+  }
+  if (!UI.visible || !st.P) return;
+  const p = panelPx(st.P);
+  const i = knobNear(p);
+  if (i < 0) return;
+  h.uiHover = i;
+  if (st.rise && !UI.capture) {
+    const s = UI.sliders[i];
+    UI.capture = { side: h.side, s, idx: i, dx: p.px - s.kx, kx: s.kx, v0: getVal(s.ctl), hist: [{ t, v: getVal(s.ctl) }] };
+    UI.dirty = true;
+  }
+}
+// つまみを離したとき：少し前（sliderBack 秒前）の値で決定する。commit が false なら、つまむ前の値に戻す
+function uiRelease(commit, t) {
+  const cap = UI.capture;
+  if (!cap) return;
+  UI.capture = null;
+  let v = cap.v0;
+  if (commit) {
+    const limit = t - S.sliderBack;
+    for (const e of cap.hist) { if (e.t <= limit + 1e-9) v = e.v; else break; }
+  }
+  setVal(cap.s.ctl, v);
+  UI.dirty = true;
+}
+function uiKnobColors() {
+  for (let i = 0; i < knobs.length; i++) {
+    if (!knobs[i].visible) continue;
+    let col = 0xffffff;
+    if (HANDS.left.uiHover === i || HANDS.right.uiHover === i) col = 0xffdc50;
+    if (UI.capture && UI.capture.idx === i) col = 0xff7a1a;
+    knobs[i].material.color.setHex(col);
+  }
 }
 // 板を出す。顔が向いている方向（水平）の50cm先、目の高さより少し下。
 // yawDeg を与えると、その角度だけ左（正）または右（負）へずらした方向に出す
@@ -816,41 +1082,40 @@ function openPanel(yawDeg) {
   if (yawDeg) fwd.applyAxisAngle(new THREE.Vector3(0, 1, 0), yawDeg * Math.PI / 180);
   panel.position.copy(headPos).addScaledVector(fwd, 0.5);
   panel.position.y = headPos.y - 0.12;
-  panel.lookAt(headPos.x, panel.position.y + 0.12, headPos.z);
+  panel.lookAt(headPos);
   panel.updateMatrixWorld(true);
   panel.visible = true; UI.visible = true; UI.dirty = true;
 }
 function closePanel() {
-  panel.visible = false; UI.visible = false; UI.capture = null; UI.captureBy = '';
+  uiRelease(false);
+  panel.visible = false; UI.visible = false;
   cursors.left.visible = false; cursors.right.visible = false;
-  for (const side of ['left', 'right']) { HANDS[side].uiDown = false; HANDS[side].nearPanel = false; }
+  for (const side of ['left', 'right']) { HANDS[side].uiDown = false; HANDS[side].nearPanel = false; HANDS[side].uiHover = -1; }
 }
-// 指先と板の当たり判定。人差し指の先が板に触れたら「押した」とみなす
-const _tip = new THREE.Vector3();
+// 指先と板の当たり判定。人差し指の先が板に触れたら「押した」とみなす。
+// 親指と人差し指が3cmより近いとき（つまむ形）と、スライダーをつまんでいる手では、押したことにしない
 function uiUpdateHand(h) {
   const cur = cursors[h.side];
-  const idx = JI['index-finger-tip'];
-  let near = false, px = 0, py = 0, z = 1;
-  if (UI.visible && h.n > 0 && h.V[idx]) {
-    _tip.copy(h.P[idx]);
-    panel.worldToLocal(_tip);
-    px = (_tip.x / UI.W + 0.5) * UI.CW; py = (0.5 - _tip.y / UI.H) * UI.CH; z = _tip.z;
-    const inside = px >= -40 && px <= UI.CW + 40 && py >= -40 && py <= UI.CH + 40;
-    near = inside && z > -0.06 && z < 0.10;
+  let near = false, p = null;
+  if (UI.visible && h.n > 0 && h.tipV[1]) {
+    p = panelPx(h.tips[1]);
+    const inside = p.px >= -40 && p.px <= UI.CW + 40 && p.py >= -40 && p.py <= UI.CH + 40;
+    near = inside && p.z > -0.06 && p.z < 0.10;
+    if (!near && h.tipV[0]) {
+      const q = panelPx(h.tips[0]);
+      near = q.px >= -40 && q.px <= UI.CW + 40 && q.py >= -40 && q.py <= UI.CH + 40 && q.z > -0.06 && q.z < 0.10;
+      if (near) p = null;   // 親指だけが近い：近いという判定だけ行い、指先の印は出さない
+    }
   }
   h.nearPanel = near;
-  if (!near) {
-    if (h.uiDown) { h.uiDown = false; uiPointerUp(h.side); }
-    cur.visible = false;
-    return;
-  }
-  if (!h.uiDown && z <= 0.010) { h.uiDown = true; uiPointerDown(h.side, px, py); }
-  else if (h.uiDown && z > 0.025) { h.uiDown = false; uiPointerUp(h.side); }
-  else if (h.uiDown) uiPointerMove(h.side, px);
+  if (!near || !p) { h.uiDown = false; cur.visible = false; return; }
+  const pinching = (UI.capture && UI.capture.side === h.side) || (h.fd[0] < 0.03);
+  if (!h.uiDown && p.z <= 0.010 && !pinching) { h.uiDown = true; uiPointerDown(h.side, p.px, p.py); }
+  else if (h.uiDown && p.z > 0.025) { h.uiDown = false; }
   if (!UI.visible) { cur.visible = false; return; }   // 「消す」を押した場合
-  cur.visible = true;
-  cur.position.set(_tip.x, _tip.y, 0.002);
-  cur.scale.setScalar(h.uiDown ? 0.8 : 1 + Math.min(4, Math.max(0, z) * 50));
+  cur.visible = !pinching;
+  cur.position.set(p.lx, p.ly, 0.002);
+  cur.scale.setScalar(h.uiDown ? 0.8 : 1 + Math.min(4, Math.max(0, p.z) * 50));
   cur.material.color.setHex(h.uiDown ? 0xff7a1a : 0xffdc50);
 }
 
@@ -861,7 +1126,9 @@ const headPos = new THREE.Vector3();
 const headQuat = new THREE.Quaternion();
 let haveHead = false;
 let lastT = 0;
-const G = { mode: 'none', grab: null, startT: 0, d0: 1, s0: 1, off: new THREE.Vector3() };   // モデルの操作の状態
+// モデルの操作の状態。mode：none／one（片手）／two（両手）／moveC（中心Cの移動）
+const G = { mode: 'none', h: '', o: '', manip: 0, hold: null, grab: null, two: null, off: new THREE.Vector3() };
+const TIP = [JI['thumb-tip'], JI['index-finger-tip'], JI['middle-finger-tip'], JI['ring-finger-tip'], JI['pinky-finger-tip']];
 
 function readHand(h, src, frame, refSpace, t) {
   let n = 0;
@@ -878,35 +1145,42 @@ function readHand(h, src, frame, refSpace, t) {
     }
   }
   h.n = n;
-  const iT = JI['thumb-tip'], iI = JI['index-finger-tip'];
-  h.mid = null; h.dist = NaN;
-  if (h.V[iT] && h.V[iI]) {
-    h.dist = h.P[iT].distanceTo(h.P[iI]);
-    h.mid = h.P[iT].clone().add(h.P[iI]).multiplyScalar(0.5);
+  // 指先と、親指の先からの間隔
+  for (let k = 0; k < 5; k++) { h.tipV[k] = h.V[TIP[k]]; if (h.tipV[k]) h.tips[k].copy(h.P[TIP[k]]); }
+  for (let k = 0; k < 4; k++) h.fd[k] = (h.tipV[0] && h.tipV[k + 1]) ? h.tips[0].distanceTo(h.tips[k + 1]) : NaN;
+  // 手のある方向と領域（親指の先と人差し指の先の中点で見る）
+  h.mid = null;
+  if (h.tipV[0] && h.tipV[1]) {
+    h.mid = h.tips[0].clone().add(h.tips[1]).multiplyScalar(0.5);
     if (haveHead) {
       const d = dirFromHead(h.mid, headPos, headQuat);
       h.left = d.left; h.down = d.down; h.zone = zoneOf(d.left, d.down, S);
     }
-    const iTp = JI['thumb-phalanx-proximal'], iIp = JI['index-finger-phalanx-proximal'];
-    if (h.V[iTp] && h.V[iIp]) {
-      const q = handFrame(h.mid, h.P[iTp], h.P[iIp]);
-      if (q) {
-        h.handQ = q;
-        if (!h.handQs) h.handQs = q.clone();
-        else h.handQs.slerp(q, 1 - Math.min(0.95, Math.max(0, S.smooth)));
-      }
+  }
+  // 手の甲の位置と向き、手のひらが顔を向いているか
+  const iW = JI['wrist'], iI = JI['index-finger-phalanx-proximal'], iK = JI['pinky-finger-phalanx-proximal'];
+  let pf = null;
+  if (h.V[iW] && h.V[iI] && h.V[iK]) pf = palmFrame(h.P[iW], h.P[iI], h.P[iK]);
+  if (pf) {
+    h.palmPos = pf.pos;
+    if (!h.palmQ) h.palmQ = pf.quat.clone();
+    else h.palmQ.slerp(pf.quat, 1 - Math.min(0.95, Math.max(0, S.smooth)));
+    if (haveHead) {
+      const nrm = palmNormal(h.P[iW], h.P[iI], h.P[iK], h.side);
+      const toHead = headPos.clone().sub(pf.pos).normalize();
+      h.palmToFace = nrm.dot(toHead) > Math.cos(S.palmDeg * Math.PI / 180);
     }
-  }
-  const iW = JI['wrist'], iIp2 = JI['index-finger-phalanx-proximal'], iPp = JI['pinky-finger-phalanx-proximal'];
-  if (h.V[iW] && h.V[iIp2] && h.V[iPp] && haveHead) {
-    const nrm = palmNormal(h.P[iW], h.P[iIp2], h.P[iPp], h.side);
-    const center = h.P[iW].clone().add(h.P[iIp2]).add(h.P[iPp]).multiplyScalar(1 / 3);
-    const toHead = headPos.clone().sub(center).normalize();
-    h.palmToFace = nrm.dot(toHead) > Math.cos(S.palmDeg * Math.PI / 180);
-  }
+  } else { h.palmPos = null; h.palmQ = null; }
 }
 function clearHand(h) {
-  h.n = 0; h.V.fill(false); h.dist = NaN; h.mid = null; h.handQ = null; h.handQs = null; h.sysContact = false;
+  h.n = 0; h.V.fill(false); h.tipV.fill(false); h.fd.fill(NaN);
+  h.mid = null; h.palmPos = null; h.palmQ = null; h.sysContact = false;
+}
+// 4つの定義について、成立しているかを判定する
+function stepDefs(h, t) {
+  const thumb = (h.n > 0 && h.tipV[0]) ? h.tips[0] : null;
+  const tips = [h.tips[1], h.tips[2], h.tips[3], h.tips[4]];
+  for (let i = 1; i <= 4; i++) stepDef(h.defs[i], defCfg(i), thumb, tips, h.fd, t);
 }
 
 function trackSeg(h, closed, dist, t) {
@@ -919,22 +1193,18 @@ function trackSeg(h, closed, dist, t) {
   }
 }
 
-// つまみの判定（動かす操作と、回数）
-function stepPinch(h, t) {
-  const d = (h.n > 0) ? h.dist : NaN;
-  // 動かす操作
-  const wasDrag = h.drag;
-  h.drag = updateAbs(h.drag, d, cm(S.dragOn), cm(S.dragOff));
-  if (h.drag && !wasDrag) {
-    h.dragStartT = t;
-    h.dragOK = !h.palmToFace && h.zone !== '板' && !h.nearPanel;
+// 回数の判定（「板を出す」に割り当てた定義で数える）
+function stepTaps(h, t) {
+  const st = h.defs[S.panelDef];
+  const d = st.d;
+  let contact;
+  if (S.tapMethod === 'abs') contact = st.on;
+  else if (S.tapMethod === 'sys') contact = h.sysContact && h.n > 0;
+  else {
+    const relC = updateRel(h.rel, d, cm(S.relOn), cm(S.relDrop), cm(S.relRise));
+    contact = relC && (h.tap.contact || st.far);
   }
-  if (!h.drag) h.dragOK = false;
-  // 回数
-  const relC = updateRel(h.rel, d, cm(S.relOn), cm(S.relDrop), cm(S.relRise));
-  h.absContact = updateAbs(h.absContact, d, cm(S.tapOn), cm(S.tapOff));
-  let contact = (S.tapMethod === 'rel') ? relC : (S.tapMethod === 'abs') ? h.absContact : (h.sysContact && h.n > 0);
-  if (h.nearPanel) contact = false;   // 板を指で操作している間は、回数を数えない
+  if (h.nearPanel) contact = false;   // 板を操作している間は、回数を数えない
   trackSeg(h, contact, d, t);
   const ev = stepCount(h.tap, contact, t, S.holdTime, S.gapTime);
   let rising = false;
@@ -944,62 +1214,97 @@ function stepPinch(h, t) {
   }
   h.prevTapContact = h.tap.contact;
   if (ev) h.last = ev.count + '回' + (ev.hold ? '・保つ' : '') + '(' + h.zoneFirst + ')';
-  // 板を出す：板の領域で2回つまむ（2回目の接触の瞬間に出す）
-  if (rising && h.tap.count === 2 && h.zoneFirst === '板' && h.zone === '板' && !h.palmToFace) openPanel();
+  // 板を出す：板の領域で、決めた回数だけつまむ（最後の接触の瞬間に出す）
+  if (rising && h.tap.count === S.panelCount && h.zoneFirst === '板' && h.zone === '板' &&
+      !(defCfg(S.panelDef).palm && h.palmToFace) && handAllowed(S.panelHand, h.side)) openPanel();
 }
 
-// モデルの操作（注射器の機構、拡大・縮小、中心Cの移動）
+// 「掴む」の形になっているか、掴む資格があるか
+function grabState(h) {
+  const st = h.defs[S.grabDef];
+  if (!st.on) { h.gElig = false; h.gNear = false; }
+  else if (st.rise) {
+    const c = defCfg(S.grabDef);
+    h.gElig = !h.nearPanel && !(c.palm && h.palmToFace) && !(S.grabDef === S.panelDef && h.zone === '板');
+    const mg = cm(S.grabMargin);
+    h.gNear = M.placed && (nearModel(M, M.box, st.P, mg) || (!!h.palmPos && nearModel(M, M.box, h.palmPos, mg)));
+  }
+  h.gActive = st.on && h.gElig && !!st.P && !!h.palmQ && !!h.palmPos;
+  h.gCanHold = h.gActive && handAllowed(S.grabHand, h.side) && (S.manip !== 0 || S.grabWhere === 0 || h.gNear);
+}
+function cylCfg() { return { rotMode: S.manip, play: cm(S.play), carryRadius: cm(S.carryRadius), twistGain: S.twistGain }; }
+function startOne(h) {
+  G.mode = 'one'; G.h = h.side; G.o = ''; G.manip = S.manip; G.two = null;
+  if (S.manip === 0) { G.hold = beginHold(M, h.palmPos, h.palmQ); G.grab = null; }
+  else { G.grab = beginGrab(M, h.defs[S.grabDef].P, h.palmQ, cylCfg()); G.hold = null; }
+}
+function startTwo(a, b) {
+  G.mode = 'two'; G.h = a.side; G.o = b.side; G.hold = null; G.grab = null;
+  G.two = beginTwo(a.defs[S.grabDef].P, b.defs[S.grabDef].P, a.palmQ, b.palmQ);
+}
+// モデルの操作
 function stepModel(t) {
-  const mh = HANDS[S.modelHand], oh = HANDS[S.modelHand === 'left' ? 'right' : 'left'];
-  const cfg = { rotMode: S.rotMode, play: cm(S.play), carryRadius: cm(S.carryRadius), twistGain: S.twistGain };
-  const mhOn = mh.drag && mh.dragOK && mh.mid;
-  if (G.mode === 'none') {
-    if (mhOn && M.placed) {
-      const C0 = worldC(M);
-      // 「中心Cを動かす」がオンの間、Cの印から4cm以内をつまむと、Cだけが動く。それ以外の場所は通常どおり
-      if (R.moveC && mh.mid.distanceTo(C0) < 0.04) { G.mode = 'moveC'; G.off = C0.sub(mh.mid); }
-      else { G.mode = 'grab'; G.grab = beginGrab(M, mh.mid, mh.handQs, cfg); }
-      G.startT = t;
-    }
-    return;
-  }
-  if (!mhOn) { G.mode = 'none'; G.grab = null; return; }
+  const L = HANDS.left, Rr = HANDS.right;
+  grabState(L); grabState(Rr);
+  if (!M.placed) { G.mode = 'none'; return; }
+  const other = (h) => (h === L ? Rr : L);
   if (G.mode === 'moveC') {
-    // モデルは動かさず、Cだけをつまんだ点へ動かす
-    const inv = M.quat.clone().invert();
-    M.cLocal.copy(mh.mid).add(G.off).sub(M.pos).applyQuaternion(inv).multiplyScalar(1 / M.scale);
+    const h = HANDS[G.h];
+    if (!h.gActive) { G.mode = 'none'; return; }
+    // モデルは動かさず、Cだけを動かす
+    M.cLocal.copy(h.defs[S.grabDef].P).add(G.off).sub(M.pos).applyQuaternion(M.quat.clone().invert()).multiplyScalar(1 / M.scale);
     return;
   }
-  const ohOn = oh.drag && oh.dragOK && oh.mid && oh.dragStartT > G.startT;
-  if (G.mode === 'grab') {
-    if (ohOn) {
-      G.mode = 'scale'; G.d0 = Math.max(0.01, mh.mid.distanceTo(oh.mid)); G.s0 = M.scale;
-    } else {
-      updateGrab(G.grab, M, mh.mid, mh.handQs, cfg);
-    }
-    return;
-  }
-  if (G.mode === 'scale') {
-    if (!ohOn) {
-      G.mode = 'grab'; G.grab = beginGrab(M, mh.mid, mh.handQs, cfg); G.startT = t;   // Tを作り直す
+  if (G.mode === 'two') {
+    const a = HANDS[G.h], b = HANDS[G.o];
+    if (a.gActive && b.gActive && S.twoHand) {
+      const base = cm(S.fitSize) / M.size;
+      updateTwo(G.two, M, a.defs[S.grabDef].P, b.defs[S.grabDef].P, a.palmQ, b.palmQ,
+        { twist: S.twoTwist, minScale: base * 0.02, maxScale: base * 50 });
       return;
     }
-    const want = G.s0 * mh.mid.distanceTo(oh.mid) / G.d0;
-    const base = cm(S.fitSize) / M.size;
-    const clamped = Math.min(base * 50, Math.max(base * 0.02, want));
-    scaleAbout(M, clamped / M.scale, worldC(M));
+    if (a.gActive) { startOne(a); return; }   // 片方を離したら、残った手で持ち続ける
+    if (b.gActive) { startOne(b); return; }
+    G.mode = 'none'; return;
   }
+  if (G.mode === 'one') {
+    const h = HANDS[G.h], o = other(h);
+    if (!h.gActive) {
+      if (o.gCanHold) startOne(o); else { G.mode = 'none'; G.hold = null; G.grab = null; }
+      return;
+    }
+    if (S.twoHand && o.gActive) { startTwo(h, o); return; }
+    if (G.manip !== S.manip) { startOne(h); return; }   // 途中で方式を変えた場合
+    if (G.manip === 0) updateHold(G.hold, M, h.palmPos, h.palmQ);
+    else updateGrab(G.grab, M, h.defs[S.grabDef].P, h.palmQ, cylCfg());
+    return;
+  }
+  // 何も持っていないとき
+  if (R.moveC) {
+    const C0 = worldC(M);
+    for (const h of [L, Rr]) {
+      const st = h.defs[S.grabDef];
+      if (h.gActive && st.rise && handAllowed(S.grabHand, h.side) && st.P.distanceTo(C0) < 0.04) {
+        G.mode = 'moveC'; G.h = h.side; G.off.copy(C0).sub(st.P);
+        return;
+      }
+    }
+  }
+  const cands = [L, Rr].filter((h) => h.gCanHold);
+  if (!cands.length) return;
+  cands.sort((a, b) => a.defs[S.grabDef].startT - b.defs[S.grabDef].startT);
+  startOne(cands[0]);
 }
 
 function updateMarks() {
-  const show = S.showMarks || R.moveC;
+  const show = (S.showMarks && S.manip !== 0) || R.moveC;
   if (!show || !M.placed) { cMark.visible = false; tLine.visible = false; tEnd.visible = false; return; }
   const C = worldC(M);
   cMark.visible = true;
   cMark.position.copy(C);
   cMark.scale.setScalar(R.moveC ? 0.012 : 0.006);
   cMark.material.color.setHex(R.moveC ? 0x33ff99 : 0xff8800);
-  if (G.mode === 'grab' && G.grab && G.grab.mode === 'syringe' && G.grab.prevDir) {
+  if (G.mode === 'one' && G.grab && G.grab.mode === 'syringe' && G.grab.prevDir) {
     const end = C.clone().addScaledVector(G.grab.prevDir, G.grab.L);
     tLine.position.copy(C).addScaledVector(G.grab.prevDir, G.grab.L / 2);
     tLine.quaternion.setFromUnitVectors(_up, G.grab.prevDir);
@@ -1011,13 +1316,17 @@ function updateMarks() {
 }
 
 function recordLines(reason) {
+  const manipName = ['掴む', 'シリンダー', '手の向き', '混合'][S.manip] || '?';
   return [
     VERSION + '／経過 ' + Math.floor(R.elapsed) + '秒／描画 ' + R.fps + '回/秒',
     'モデル: ' + M.name + '（三角形 ' + M.tris + '、中心 ' + R.centroidMethod + '）',
     '手: 左 ' + HANDS.left.n + '関節／右 ' + HANDS.right.n + '関節',
+    '操作の方式: ' + manipName + '／掴む: 定義' + S.grabDef + '（' + defName(S.grabDef) + '）',
+    '親指との間隔cm: 左 ' + fdText(HANDS.left) + '／右 ' + fdText(HANDS.right),
     '直前の回数: 左 ' + HANDS.left.last + '／右 ' + HANDS.right.last,
     '左の動き: ' + segText(HANDS.left),
     '右の動き: ' + segText(HANDS.right),
+    batteryText(),
     '状態: ' + R.visibility + '／奥行き計測: ' + (R.depth ? '使用' : '不使用'),
     '機能: ' + R.features,
     (R.errCount ? 'エラー（' + R.errCount + '回）[' + R.errStage + '] ' + R.errMsg : 'エラー: なし'),
@@ -1074,16 +1383,17 @@ function processFrame(t, frame, session, refSpace) {
   for (const side of ['left', 'right']) {
     const h = HANDS[side];
     if (!seen[side]) clearHand(h);
-    stage('板の操作', () => uiUpdateHand(h));
-    stage('つまみの判定', () => stepPinch(h, t));
+    stage('定義の判定', () => stepDefs(h, t));
+    stage('板の操作', () => { uiUpdateHand(h); uiPinchUpdate(h, t); });
+    stage('回数の判定', () => stepTaps(h, t));
   }
   stage('モデルの操作', () => stepModel(t));
 
-  // 終了の動作：両手のつまんだ点を15cm以内に近づけ、両手とも3秒つまんだまま
+  // 終了の動作：両手とも親指と人差し指を2cm以内にし、両手を15cm以内に近づけて、3秒そのまま
   stage('終了の判定', () => {
     const L = HANDS.left, Rh = HANDS.right;
-    const near = !!(L.mid && Rh.mid) && L.mid.distanceTo(Rh.mid) < 0.15;
-    if (L.drag && Rh.drag && near && G.mode !== 'scale') {
+    const both = L.fd[0] <= 0.02 && Rh.fd[0] <= 0.02 && !!L.mid && !!Rh.mid && L.mid.distanceTo(Rh.mid) < 0.15;
+    if (both && G.mode !== 'two') {
       if (R.bothSince < 0) R.bothSince = t;
       else if (t - R.bothSince > 3) { R.bothSince = -1; endRequested = true; R.endReason = '両手を近づけて3秒つまむ動作'; }
     } else {
@@ -1101,6 +1411,7 @@ function processFrame(t, frame, session, refSpace) {
     stage('板の描画', () => {
       panel.material.opacity = Math.max(0.15, 1 - S.panelClear / 100);
       if (UI.dirty || t - R.tUi >= 0.2) { R.tUi = t; uiDraw(); }
+      uiKnobColors();
     });
   }
   if (t - R.tSave >= 2) { R.tSave = t; saveRecord(''); }
@@ -1151,7 +1462,7 @@ async function start(withDepth) {
     R.depth = !!(session.enabledFeatures && Array.from(session.enabledFeatures).includes('depth-sensing'));
     R.t0 = -1; R.elapsed = 0; R.bothSince = -1; R.endReason = ''; R.moveC = false;
     R.errStage = ''; R.errMsg = ''; R.errCount = 0; R.frames = 0; R.fps = 0; R.tFps = 0; R.tSave = 0; R.tUi = 0;
-    haveHead = false; M.placed = false; G.mode = 'none'; G.grab = null;
+    haveHead = false; M.placed = false; G.mode = 'none'; G.grab = null; G.hold = null; G.two = null; R.editDef = 1;
     closePanel();
     for (const side of ['left', 'right']) {
       const keepSegs = HANDS[side].segs;
@@ -1195,6 +1506,15 @@ async function preCheck() {
     let ok = false;
     try { ok = await navigator.xr.isSessionSupported('immersive-ar'); } catch (e) { ok = false; }
     lines.push('透過表示（immersive-ar）: ' + (ok ? '対応' : '非対応（PCのブラウザでは、これが普通です）'));
+  }
+  // 電池の残量を読めるか（読めないブラウザは、規格上「充電中・100%」という固定の値を返すことがある）
+  if (typeof navigator.getBattery === 'function') {
+    try {
+      const b = await navigator.getBattery();
+      lines.push('電池の残量（このページから読めた値）: ' + Math.round(b.level * 100) + '%・' + (b.charging ? '充電中' : '充電していない'));
+    } catch (e) { lines.push('電池の残量: 読み取りに失敗（' + (e && e.name ? e.name : e) + '）'); }
+  } else {
+    lines.push('電池の残量: このブラウザには、読む機能がありません');
   }
   $('pre').textContent = lines.join('\n');
 }
@@ -1248,12 +1568,13 @@ showPrevRecord();
 
 // 実機なしの検査用
 window.__vv = {
-  THREE, S, DEFAULTS, R, M, G, UI, PAGES, HANDS, JOINTS, JI, BONES,
-  stepCount, updateAbs, makeRel, updateRel, makeTapCounter, zoneOf, dirFromHead, palmNormal, handFrame,
+  THREE, S, DEFAULTS, R, M, G, UI, PAGES, HANDS, JOINTS, JI, BONES, TIP,
+  stepCount, updateAbs, makeRel, updateRel, makeTapCounter, zoneOf, dirFromHead, palmNormal, palmFrame,
+  defCfg, defName, makeDefState, stepDef, handAllowed, nearModel, beginHold, updateHold, beginTwo, updateTwo,
   computeCentroid, worldC, rotateAbout, scaleAbout, scaleRotation, twistAngle, beginGrab, updateGrab,
-  processFrame, uiDraw, uiHit, uiPointerDown, uiPointerMove, uiPointerUp, openPanel, closePanel,
-  setModel, makeSampleModel, placeModel, resetSettings, saveSettings, loadSettings, recordLines,
-  occSpheres, occBones, panel, modelRoot, scene, renderer, camera
+  processFrame, uiDraw, uiHit, uiPointerDown, uiPinchUpdate, uiRelease, panelPx, knobNear, openPanel, closePanel,
+  setModel, makeSampleModel, placeModel, resetSettings, saveSettings, loadSettings, recordLines, batteryText,
+  occSpheres, occBones, panel, knobs, modelRoot, scene, renderer, camera
 };
 </script>
 </body>
