@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRビューア（本体 第3版・修正1）</title>
+<title>VRビューア（本体 第3版・修正2）</title>
 <style>
   body { font-family: sans-serif; background: #111; color: #eee; margin: 18px; font-size: 18px; line-height: 1.6; }
   h1 { font-size: 24px; margin: 0 0 8px; }
@@ -15,6 +15,9 @@
   pre { background: #000; padding: 12px; white-space: pre-wrap; word-break: break-all; font-size: 16px; margin: 4px 0; }
   ol, ul { margin: 4px 0; }
   .note { color: #bbb; font-size: 16px; }
+  .rs { margin: 10px 0 2px; font-size: 20px; }
+  .rs button { margin: 8px 10px; min-width: 64px; }
+  #rsVal { display: inline-block; min-width: 56px; text-align: center; font-size: 26px; font-weight: bold; }
 </style>
 <script>
   // three.js が読み込めなかった場合に、そのことを画面に出す
@@ -33,7 +36,7 @@
 </script>
 </head>
 <body>
-<h1>VRビューア（本体 第3版・修正1）</h1>
+<h1>VRビューア（本体 第3版・修正2）</h1>
 <p class="note">このページの操作は、ヘッドセットをかぶって、ヘッドセットのブラウザでこのページを開いたときに行います。PCでは、このページが表示されるところまでを確かめます。</p>
 
 <h2>1. モデルを選ぶ</h2>
@@ -45,15 +48,18 @@
 <h2>2. VR表示を始める</h2>
 <ol>
   <li>コントローラーを机に置いて手を離します。</li>
+  <li>下の「描画倍率」を決めます（決め方は、その下の説明にあります。変えなければ、これまでと同じ 1.0 です）。</li>
   <li>下の「開始A」か「開始B」を、手でつまんで押します。許可を求める表示が出たら、許可します。</li>
   <li>終わるときは、メニューの板の「表示」のページにある「VR表示を終了」を指先で押します。板が出せないときは、両手を近づけて（15cm以内）、両手とも親指と人差し指を3秒つまんだままにします。それも効かないときは、右コントローラーのMetaボタンを押して終了します。</li>
 </ol>
+<p class="rs">描画倍率：<button id="rsMinus">−</button><span id="rsVal">1.0</span><button id="rsPlus">＋</button></p>
+<p class="note">描画倍率は、モデルや板を描く細かさです。「−」「＋」を手でつまんで押すと、0.1ずつ変わります（1.0〜2.5）。1.0が、これまでと同じ細かさです。大きくするほど細かく描きますが、描画が重くなり、板の下の帯の「描画 ○回/秒」が下がることがあります。この値は、VR表示を始める時に決まり、VR表示の途中では変えられません。変えるときは、VR表示を終了し、このページで値を変えてから、もう一度「開始A」か「開始B」を押します。実際に描いている画素数は、VR表示の中で、板の「表示」のページに出ます。</p>
 <button id="btnA">開始A（現実の物がモデルを隠す）</button>
 <button id="btnB">開始B（手の形の窓だけ）</button>
 <p class="note">開始A：ヘッドセットの奥行き計測を使い、モデルより手前にある現実の物（手、腕、机など）がモデルを隠します。開始B：追跡した手の形の部分だけ、手が見えます。</p>
 <label><input type="checkbox" id="openAtStart"> 開始したとき、メニューの板を最初から出しておく（左ななめ前に出ます）</label>
 
-<h2>VR表示の中での操作（第3版・修正1。形・割り当て・値は、板で変えられます）</h2>
+<h2>VR表示の中での操作（第3版・修正2。形・割り当て・値は、板で変えられます）</h2>
 <ul>
   <li>掴む：親指の先と人差し指の先を、14.5cm以上に大きく開きます。手をモデルのそば（モデルを囲む箱から3cm以内）に入れてから、この形を作ると掴めます。先に開いた手をモデルへ入れても掴みません（場所は、形ができた瞬間の位置で判定します）。10cm以下に閉じると放します。左右どちらの手でも同じです。</li>
   <li>掴んでいる間に手を動かす・回すと、モデルが手と同じだけ動き、回ります。</li>
@@ -62,6 +68,7 @@
   <li>メニューの板を出す・消す：ピンチを2回続けて行い、2回目を保ちます。</li>
   <li>板のボタンとスライダー：人差し指の先で触れます。スライダーは、白い突起に触れたまま左右に動かし、指を引いて決定します。</li>
   <li>板を動かす：板の下の灰色の帯をピンチして、そのまま動かします。</li>
+  <li>描く細かさを確かめる：板の「表示」のページの「実際の描画」の行に、いま実際に描いている片目の画素数が出ます。同じページの「視野の端を粗く描く度合い」は、0にすると視野の端まで同じ細かさで描き、1（これまでと同じ）にすると端を粗く描いて描画を軽くします。この値は、VR表示の途中でも、変えたその場で効きます。</li>
 </ul>
 
 <h2>3. 設定（板を出せなくなったときは、ここで直せます）</h2>
@@ -88,7 +95,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.__loaded = true;
 
-const VERSION = '本体 第3版・修正1';
+const VERSION = '本体 第3版・修正2';
 const SETTINGS_REV = 1;     // 保存してある設定の版。初期の割り当てを変えたときに上げる
 const STORE_KEY = 'vrviewer_settings_v3';
 const RECORD_KEY = 'vrviewer_last';
@@ -121,8 +128,20 @@ const DEFAULTS = {
   fingerScale: 1.0,     // 手の形の窓：指の太さ（倍）
   fingerTaper: 0.80,    // 手の形の窓：指の先の太さ（付け根を1として）
   palmRim: 1.0,         // 手の形の窓：手のひらの縁（倍）
-  fitSize: 30, openAtStart: true
+  fitSize: 30, openAtStart: true,
+  renderScale: 1.0,     // 描画倍率（開始前のページで決める。VR表示の途中では変えられない）
+  foveation: 1.0        // 視野の端を粗く描く度合い（0：粗くしない／1：最大。これまでは常に1）
 };
+// 描画倍率の範囲と刻み
+const RS_MIN = 1.0, RS_MAX = 2.5, RS_STEP = 0.1;
+function clampScale(v) {
+  if (!Number.isFinite(v)) return 1.0;
+  return Math.min(RS_MAX, Math.max(RS_MIN, Math.round(v * 10) / 10));
+}
+function clampFov(v) {
+  if (!Number.isFinite(v)) return 1.0;
+  return Math.min(1, Math.max(0, v));
+}
 // 形（定義）。st は 人・中・薬・小 の順で、0：問わない／1：親指に付いている／2：親指から離れている
 const DEFAULT_DEFS = () => [
   { id: 1, name: 'ピンチ', st: [2, 1, 0, 0], on: 1.5, off: 2.5, far: 5, farOff: 3, palm: false },
@@ -169,8 +188,16 @@ const R = {
   t0: -1, elapsed: 0, bothSince: -1,
   visibility: '-', endReason: '', features: '-', depth: false,
   errStage: '', errMsg: '', errCount: 0,
-  centroidMethod: '-', lastGesture: { left: 'まだなし', right: 'まだなし' }
+  centroidMethod: '-', lastGesture: { left: 'まだなし', right: 'まだなし' },
+  eyeW: 0, eyeH: 0,     // 実際に描いている片目の画素数（ブラウザが割り当てた大きさ。読めるまでは0）
+  scaleAsked: 1.0,      // この回のVR表示で指定した描画倍率
+  fovApplied: NaN       // 本体に渡してある「端を粗く描く度合い」
 };
+// 板と記録に出す、実際の描画の大きさ
+function renderText() {
+  const size = (R.eyeW > 0 && R.eyeH > 0) ? ('片目 ' + R.eyeW + '×' + R.eyeH + ' 画素') : 'まだ読めていません';
+  return '実際の描画: ' + size + '（指定した描画倍率 ' + R.scaleAsked.toFixed(1) + '）';
+}
 
 // 電池の残量（ブラウザが対応している場合だけ取れる）
 let battery = null;
@@ -1182,6 +1209,8 @@ function pageRows(pg) {
     sl('palmRim', '窓：手のひらの縁', 0.6, 1.4, 0.05, '倍', 2),
     sl('fitSize', '最初の大きさ', 10, 100, 5, 'cm', 0),
     { t: 'toggle', key: 'openAtStart', label: '開始時に板を出す' },
+    sl('foveation', '視野の端を粗く描く度合い', 0, 1, 0.05, '', 2),
+    { t: 'text', get: () => renderText() },
     { t: 'text', get: () => (R.errCount ? 'エラー（' + R.errCount + '回）[' + R.errStage + '] ' + R.errMsg : 'エラー: なし') },
     { t: 'buttons', items: [['VR表示を終了', 'exit', 'rgb(150,50,50)']] },
     RESET_ROW
@@ -1832,6 +1861,7 @@ function recordLines(reason) {
     '直前のジェスチャー: 左 ' + R.lastGesture.left + '／右 ' + R.lastGesture.right,
     batteryText() + '／記録 ' + LOG.count + 'コマ',
     '状態: ' + R.visibility + '／奥行き計測: ' + (R.depth ? '使用' : '不使用'),
+    renderText() + '／視野の端を粗く描く度合い ' + clampFov(S.foveation).toFixed(2),
     '機能: ' + R.features,
     (R.errCount ? 'エラー（' + R.errCount + '回）[' + R.errStage + '] ' + R.errMsg : 'エラー: なし'),
     '終了の理由: ' + reason
@@ -1910,6 +1940,17 @@ function processFrame(t, frame, session, refSpace) {
 
   stage('モデルの反映', () => { applyModel(); updateMarks(); });
   stage('手の形の窓', () => updateOccluders());
+  // 実際に描いている片目の画素数を読む（ブラウザが割り当てた大きさ）
+  stage('描画の大きさ', () => {
+    const cams = renderer.xr.getCamera().cameras;
+    const vp = (cams && cams[0]) ? cams[0].viewport : null;
+    if (vp && vp.z > 0 && vp.w > 0) { R.eyeW = Math.round(vp.z); R.eyeH = Math.round(vp.w); }
+  });
+  // 板で「端を粗く描く度合い」が変わったら、その場で本体に渡す
+  stage('端の粗さ', () => {
+    const f = clampFov(S.foveation);
+    if (R.fovApplied !== f) { renderer.xr.setFoveation(f); R.fovApplied = f; }
+  });
   if (LOG.on) stage('記録', () => logFrame(t));
 
   R.frames++;
@@ -1982,6 +2023,12 @@ async function start(withDepth) {
       syncPageControls();
     });
     renderer.xr.setReferenceSpaceType('local-floor');
+    // 描画倍率と、端を粗く描く度合いは、VR表示を始める前に渡す（描画倍率は、始めた後には変えられない）
+    R.scaleAsked = clampScale(S.renderScale);
+    R.eyeW = 0; R.eyeH = 0;
+    renderer.xr.setFramebufferScaleFactor(R.scaleAsked);
+    R.fovApplied = clampFov(S.foveation);
+    renderer.xr.setFoveation(R.fovApplied);
     await renderer.xr.setSession(session);
     renderer.setAnimationLoop(onFrame);
   } catch (e) {
@@ -2016,8 +2063,12 @@ async function preCheck() {
   }
   $('pre').textContent = lines.join('\n');
 }
+// 描画倍率（開始前のページの「−」「＋」で決める）
+function syncRenderScale() { $('rsVal').textContent = clampScale(S.renderScale).toFixed(1); }
+function setRenderScale(v) { S.renderScale = clampScale(v); saveSettings(); syncRenderScale(); }
 function syncPageControls() {
   $('openAtStart').checked = !!S.openAtStart;
+  syncRenderScale();
   // 形の名前の入力欄
   const box = $('defNames');
   box.textContent = '';
@@ -2033,6 +2084,8 @@ function syncPageControls() {
 }
 $('openAtStart').addEventListener('change', (e) => { S.openAtStart = e.target.checked; saveSettings(); });
 $('resetAll').addEventListener('click', () => { resetSettings(); syncPageControls(); });
+$('rsMinus').addEventListener('click', () => setRenderScale(clampScale(S.renderScale) - RS_STEP));
+$('rsPlus').addEventListener('click', () => setRenderScale(clampScale(S.renderScale) + RS_STEP));
 $('btnLog').addEventListener('click', () => {
   if (!LOG.count) { $('logInfo').textContent = '記録はありません。板の「記録」のページで「記録する」をオンにしてから使ってください。'; return; }
   try {
@@ -2089,7 +2142,7 @@ window.__vv = {
   computeCentroid, worldC, rotateAbout, scaleAbout, scaleRotation, twistAngle, beginGrab, updateGrab,
   processFrame, pageRows, uiDraw, uiHit, uiPointerDown, uiRelease, panelPx, knobNear, openPanel, closePanel, togglePanel, endOp,
   setModel, makeSampleModel, placeModel, resetSettings, saveSettings, loadSettings, recordLines, batteryText, assignText, gestureText,
-  logSet, logClear, logExport, syncPageControls,
+  logSet, logClear, logExport, syncPageControls, clampScale, clampFov, renderText, setRenderScale, start,
   occSpheres, occHull, occMat, panel, handle, knobs, modelRoot, scene, renderer, camera
 };
 </script>
